@@ -2,5 +2,14 @@
   "name": "pwr-project",
   "private": true,
   "type": "module",
-  "scripts": {"test": "node --test"}
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && node --check src/game.js && node --check src/input.js && node --check src/layout.js && node --check src/main.js && node --check src/render.js && node --check src/shapes.js",
+    "lint": "node --check server.js && node --check src/game.js && node --check src/input.js && node --check src/layout.js && node --check src/main.js && node --check src/render.js && node --check src/shapes.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
 }
