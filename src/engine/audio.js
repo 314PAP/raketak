@@ -152,6 +152,27 @@ export function createAudio() {
       tone(240, 110, 0.35, 'triangle', 0.08, 0.22);
       tone(150, 55, 0.55, 'sawtooth', 0.07, 0.44);
     },
+    dash() {
+      tone(520, 140, 0.16, 'sine', 0.08);
+      noise(0.14, 2400, 1.2, 0.075);
+    },
+    nearMiss() {
+      tone(880, 1320, 0.09, 'sine', 0.055);
+      tone(1320, 1760, 0.11, 'triangle', 0.04, 0.04);
+    },
+    crit() {
+      tone(1040, 620, 0.065, 'sawtooth', 0.036);
+    },
+    overdrive() {
+      tone(220, 660, 0.25, 'sawtooth', 0.08, 0);
+      tone(440, 880, 0.32, 'triangle', 0.08, 0.08);
+      tone(660, 1320, 0.42, 'sine', 0.09, 0.18);
+    },
+    challengeDone() {
+      tone(587, 784, 0.12, 'triangle', 0.08, 0);
+      tone(784, 988, 0.14, 'triangle', 0.08, 0.08);
+      tone(988, 1175, 0.26, 'triangle', 0.09, 0.16);
+    },
     playEvent(ev) {
       if (!ev) return;
       if (ev.type === 'laser') this.laser(ev.level, ev.overcharge, ev.weaponType);
@@ -166,6 +187,11 @@ export function createAudio() {
       else if (ev.type === 'gem') this.gem(ev.combo);
       else if (ev.type === 'warning') this.warning();
       else if (ev.type === 'gameOver') this.gameOver();
+      else if (ev.type === 'dash') this.dash();
+      else if (ev.type === 'nearMiss') this.nearMiss();
+      else if (ev.type === 'crit') this.crit();
+      else if (ev.type === 'overdrive') this.overdrive();
+      else if (ev.type === 'challengeDone') this.challengeDone();
     },
   };
 }

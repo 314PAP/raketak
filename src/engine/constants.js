@@ -44,6 +44,15 @@ export const UPGRADE_POOL = [
   { id: 'emp', title: 'EMP jádro', desc: '+1 EMP a rychlejší nabíjení', color: '#c48eff' },
   { id: 'magnet', title: 'Silný magnet', desc: '+45 % dosah sběru krystalů', color: '#62f5e6' },
   { id: 'pods', title: 'Doprovodné drony', desc: 'Přidá nebo posílí boční drony', color: '#88f5ff' },
+  { id: 'crit', title: 'Přesné jádro', desc: '+12 % šance na kritický zásah (×2)', color: '#ff6e9c' },
+];
+
+export const CHALLENGE_DEFS = [
+  { id: 'kills', label: 'Znič cíle', goal: 12, reward: 420 },
+  { id: 'nearMiss', label: 'Těsný průlet', goal: 3, reward: 550 },
+  { id: 'combo', label: 'Dosáhni komba', goal: 5, reward: 500 },
+  { id: 'gems', label: 'Posbírej krystaly', goal: 10, reward: 440 },
+  { id: 'crits', label: 'Kritické zásahy', goal: 6, reward: 480 },
 ];
 
 export const SHIPS = {

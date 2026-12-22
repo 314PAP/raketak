@@ -1,4 +1,4 @@
-export function drawBoss(ctx, boss, worldH, time, sprites) {
+export function drawBoss(ctx, boss, worldH, time, sprites, playerShip = null) {
   if (!boss) return;
 
   if (boss.beam) {
@@ -39,6 +39,41 @@ export function drawBoss(ctx, boss, worldH, time, sprites) {
   else if (boss.archId === 'cryo') drawCryoLeviathan(ctx, boss, flash, time);
   else if (boss.archId === 'omega') drawOmegaCore(ctx, boss, flash, time);
   else drawVoidCore(ctx, boss, flash, time);
+
+  // Tracking gun turrets rotating toward player ship
+  if (playerShip && (boss.archId === 'crusher' || boss.archId === 'valkyra' || boss.archId === 'solar')) {
+    const aim = Math.atan2(playerShip.y - boss.y, playerShip.x - boss.x);
+    for (const tx of [-46, 46]) {
+      ctx.save();
+      ctx.translate(tx, 16);
+      ctx.rotate(aim - Math.PI / 2);
+      ctx.fillStyle = '#1e222e';
+      ctx.strokeStyle = boss.accent;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = boss.color;
+      ctx.fillRect(-2.4, 2, 4.8, 12);
+      ctx.restore();
+    }
+  }
+
+  // Phase 2 & 3 glowing hull breaches & heat cracks
+  if (boss.phase >= 2) {
+    const glow = 0.55 + Math.sin(time * 18) * 0.35;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = `rgba(255, 130, 50, ${glow})`;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-26, -14); ctx.lineTo(-10, -2); ctx.lineTo(-22, 16);
+    if (boss.phase >= 3) {
+      ctx.moveTo(28, -16); ctx.lineTo(12, 4); ctx.lineTo(26, 20);
+    }
+    ctx.stroke();
+    ctx.restore();
+    sprites.drawGlow(ctx, -18, 2, 16, '#ff6830', glow * 0.7);
+    if (boss.phase >= 3) sprites.drawGlow(ctx, 20, 4, 18, '#ff3850', glow * 0.85);
+  }
   ctx.restore();
 }
 

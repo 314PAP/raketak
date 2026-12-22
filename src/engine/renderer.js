@@ -38,8 +38,8 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
   // Layer 4: Enemies
   for (const e of state.enemies) drawEnemy(ctx, e, state.time, sprites);
 
-  // Layer 5: Boss
-  if (state.boss) drawBoss(ctx, state.boss, worldH, state.time, sprites);
+  // Layer 5: Boss (with live tracking turrets)
+  if (state.boss) drawBoss(ctx, state.boss, worldH, state.time, sprites, state.ship);
 
   // Layer 6: Smoke particles (under foreground bright glow)
   const smokeSpr = sprites.getSmoke(64);
@@ -56,8 +56,23 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
   }
   ctx.globalAlpha = 1;
 
-  // Layer 7: Player ship
+  // Layer 7: Dash ghost afterimages + Player ship
+  for (const gh of state.ghosts || []) {
+    const ga = Math.max(0, (gh.life / gh.maxLife) * 0.5);
+    ctx.save();
+    ctx.translate(gh.x, gh.y);
+    ctx.globalAlpha = ga;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = gh.color;
+    ctx.beginPath();
+    ctx.moveTo(0, -24); ctx.lineTo(22, 12); ctx.lineTo(0, 8); ctx.lineTo(-22, 12); ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
   if (state.mode !== 'gameover') {
+    if (state.ship.overchargeTimer > 0) {
+      sprites.drawGlow(ctx, state.ship.x, state.ship.y, 44, '#ffe57a', 0.48 + Math.sin(state.time * 16) * 0.14);
+    }
     drawPlayerShip(ctx, state.ship, state.time, sprites);
   }
 
@@ -109,7 +124,7 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
     }
   }
 
-  // Layer 10b: Ion chain-lightning arcs
+  // Layer 10b: Ion chain-lightning arcs with glowing joint nodes
   for (const bl of fx.bolts || []) {
     const a = Math.max(0, bl.life / bl.maxLife);
     const midX = (bl.x1 + bl.x2) / 2 + (Math.sin(bl.x1 + state.time * 90) * 14);
@@ -124,6 +139,7 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(bl.x1, bl.y1); ctx.lineTo(midX, midY); ctx.lineTo(bl.x2, bl.y2); ctx.stroke();
     ctx.restore();
+    sprites.drawGlow(ctx, bl.x2, bl.y2, 16, bl.color, a * 0.85);
   }
 
   // Layer 11: Floating combat score popups
@@ -158,6 +174,23 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
     ctx.globalAlpha = fx.flash;
     ctx.fillRect(-40, -40, worldW + 80, worldH + 80);
     ctx.globalAlpha = 1;
+  }
+
+  // Layer 14: Subtle cinematic edge vignette & low-HP heartbeat pulse
+  const vr = Math.max(worldW, worldH) * 0.72;
+  const vg = ctx.createRadialGradient(worldW / 2, worldH / 2, vr * 0.42, worldW / 2, worldH / 2, vr);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(2,4,12,0.52)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, worldW, worldH);
+
+  if (state.mode === 'playing' && state.ship.hp <= 1) {
+    const hpPulse = 0.08 + Math.abs(Math.sin(state.time * 5.2)) * 0.22;
+    const rg = ctx.createRadialGradient(worldW / 2, worldH / 2, vr * 0.35, worldW / 2, worldH / 2, vr * 0.92);
+    rg.addColorStop(0, 'rgba(255,30,55,0)');
+    rg.addColorStop(1, `rgba(255,35,60,${hpPulse})`);
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, worldW, worldH);
   }
 
   ctx.restore();

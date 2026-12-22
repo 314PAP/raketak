@@ -180,6 +180,9 @@ export function updateMissiles(state, dt, fx, rng, emit, damageTarget) {
     m.vx = Math.cos(angle) * m.speed;
     m.vy = Math.sin(angle) * m.speed;
     m.x += m.vx * dt; m.y += m.vy * dt;
+    if (!m.history) m.history = [];
+    m.history.push({ x: m.x, y: m.y });
+    if (m.history.length > 10) m.history.shift();
 
     m.trailTimer -= dt;
     if (m.trailTimer <= 0) {

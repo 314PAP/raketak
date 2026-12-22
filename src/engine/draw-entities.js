@@ -70,6 +70,17 @@ export function drawAsteroid(ctx, a, sectorIdx) {
     ctx.strokeStyle = a.kind === 'ore' ? sec.oreGlow : 'rgba(255,255,255,0.22)';
     ctx.lineWidth = a.kind === 'ore' ? 1.6 : 1.1;
     ctx.stroke();
+
+    // Orbiting pebble chips around large asteroids
+    if (a.r >= 27) {
+      ctx.fillStyle = a.kind === 'ore' ? sec.oreGlow : sec.rockRim;
+      for (let i = 0; i < 2; i++) {
+        const oa = a.rot * 0.6 + i * Math.PI + a.id;
+        ctx.beginPath();
+        ctx.arc(Math.cos(oa) * (a.r + 7), Math.sin(oa) * (a.r + 7), 2.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   }
   ctx.restore();
 }
@@ -193,6 +204,22 @@ export function drawPlayerShip(ctx, s, time, sprites) {
   ctx.ellipse(-1.4, -7.5, 1.3, 3.2, -0.15, 0, Math.PI * 2);
   ctx.fill();
 
+  // Hull panel seams, rivets & active-weapon barrel glow
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(0, -18); ctx.lineTo(0, 10);
+  ctx.moveTo(-14, 6); ctx.lineTo(14, 6);
+  ctx.stroke();
+  const wCol = s.weaponType === 'laser' ? '#4ef09c' : s.weaponType === 'flak' ? '#ffb340' : s.weaponType === 'ion' ? '#c48eff' : '#48c6ff';
+  ctx.fillStyle = wCol;
+  ctx.fillRect(-13, -3, 3.2, 7);
+  ctx.fillRect(9.8, -3, 3.2, 7);
+  ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  for (const [rx, ry] of [[-16, 10], [16, 10], [-7, 4], [7, 4]]) {
+    ctx.fillRect(rx, ry, 1.5, 1.5);
+  }
+
   // Wingtip navigation strobes
   const strobe = Math.sin(time * 9) > 0.3 ? 1 : 0.35;
   ctx.globalAlpha = strobe;
@@ -202,22 +229,52 @@ export function drawPlayerShip(ctx, s, time, sprites) {
   ctx.fillRect(w - 4, 9, 3, 3);
   ctx.globalAlpha = 1;
 
-  // Muzzle flash
+  // Muzzle flash matching active weapon color
   if (s.muzzleFlash > 0) {
-    sprites.drawGlow(ctx, 0, -24, 18, s.overchargeTimer > 0 ? '#fff27a' : s.accent, 0.85);
+    sprites.drawGlow(ctx, 0, -24, 20, s.overchargeTimer > 0 ? '#fff27a' : wCol, 0.88);
   }
   ctx.restore();
 
-  // Energy shield bubble
+  // Overdrive Mach shockwave chevron aura
+  if (s.overchargeTimer > 0) {
+    const ch = 0.35 + Math.sin(time * 22) * 0.2;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = `rgba(255, 232, 120, ${ch})`;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(s.x - 36, s.y + 12); ctx.lineTo(s.x, s.y - 32); ctx.lineTo(s.x + 36, s.y + 12);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Hexagonal energy shield bubble + directional impact flash arc
   if (s.shield > 0) {
-    const pulse = 0.55 + Math.sin(time * 6) * 0.12;
+    const pulse = 0.5 + Math.sin(time * 6) * 0.12;
     ctx.save();
     ctx.strokeStyle = `rgba(110, 224, 255, ${pulse})`;
-    ctx.fillStyle = `rgba(72, 198, 255, ${0.08 + s.shield * 0.03})`;
-    ctx.lineWidth = 2;
+    ctx.fillStyle = `rgba(72, 198, 255, ${0.07 + s.shield * 0.03})`;
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.arc(s.x, s.y, 31, 0, Math.PI * 2);
-    ctx.fill();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + time * 0.45;
+      const hx = s.x + Math.cos(a) * 32;
+      const hy = s.y + Math.sin(a) * 32;
+      if (i === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = `rgba(150, 235, 255, ${pulse * 0.45})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(s.x, s.y, 26, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+  if (s.shieldHitTimer > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = `rgba(180, 245, 255, ${Math.min(1, s.shieldHitTimer * 2.5)})`;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 33, (s.shieldHitAngle ?? -Math.PI / 2) - 0.8, (s.shieldHitAngle ?? -Math.PI / 2) + 0.8);
     ctx.stroke();
     ctx.restore();
   }

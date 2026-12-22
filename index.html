@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Raketak — Orbitální úder</title>
+<title>Rakeťák — Orbitální úder</title>
 <meta name="description" content="Rychlá vesmírná arkáda s 8 levely, 6 bossy, 4 typy zbraní, naváděnými raketami, EMP vlnou a postupným vylepšováním.">
 <style>
   :root {
@@ -72,25 +72,39 @@
   }
   .weapon-dock { display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
   .wep-btn {
-    width: 54px; height: 42px; border-radius: 10px; padding: 2px;
+    width: 56px; height: 46px; border-radius: 10px; padding: 3px 2px; gap: 2px;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    background: rgba(8, 14, 28, 0.68); backdrop-filter: blur(8px);
+    background: rgba(8, 14, 28, 0.72); backdrop-filter: blur(8px);
     border: 1.5px solid rgba(255, 255, 255, 0.2); touch-action: manipulation;
   }
-  .wep-btn strong { font-size: 12px; color: var(--wcol); letter-spacing: 0.04em; line-height: 1; }
+  .wep-ico { width: 17px; height: 17px; display: block; color: var(--wcol); filter: drop-shadow(0 0 4px var(--wcol)); }
+  .wep-meta { display: flex; align-items: baseline; gap: 3px; line-height: 1; }
+  .wep-btn strong { font-size: 11px; color: var(--wcol); letter-spacing: 0.03em; line-height: 1; }
   .wep-btn span { font-size: 9px; color: var(--muted); }
-  .wep-btn.active { border-color: var(--wcol); background: rgba(20, 36, 68, 0.9); box-shadow: 0 0 12px -2px var(--wcol); }
+  .wep-btn.active { border-color: var(--wcol); background: rgba(20, 36, 68, 0.92); box-shadow: 0 0 12px -2px var(--wcol); }
   .special-stack { display: flex; flex-direction: column; gap: 10px; pointer-events: auto; }
   .action-btn {
-    width: 62px; height: 62px; border-radius: 50%;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    position: relative; width: 64px; height: 64px; border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
     backdrop-filter: blur(8px); font-weight: 700;
     border: 2px solid var(--btn-color, var(--accent));
-    background: rgba(8, 14, 28, 0.72); touch-action: manipulation;
+    background: rgba(8, 14, 28, 0.76); touch-action: manipulation;
   }
-  .action-btn .count { font-size: 19px; line-height: 1; font-variant-numeric: tabular-nums; }
-  .action-btn .key { font-size: 9px; color: var(--muted); }
-  .action-btn.empty { opacity: 0.36; }
+  .action-top { display: flex; align-items: center; justify-content: center; gap: 2px; line-height: 1; }
+  .act-ico { width: 15px; height: 15px; display: block; flex-shrink: 0; color: var(--btn-color, var(--accent)); filter: drop-shadow(0 0 4px var(--btn-color, var(--accent))); }
+  .action-btn .count { font-size: 17px; line-height: 1; font-variant-numeric: tabular-nums; display: flex; align-items: center; justify-content: center; }
+  .action-btn .key { font-size: 8.5px; color: var(--muted); }
+  .action-btn.empty { opacity: 0.42; }
+  #btn-dash { border: none; box-shadow: inset 0 0 0 1px rgba(72, 198, 255, 0.24); }
+  #btn-dash.empty { opacity: 0.88; }
+  .dash-ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transform: rotate(-90deg); }
+  .dash-ring-bg { fill: none; stroke: rgba(72, 198, 255, 0.2); stroke-width: 3.5; }
+  .dash-ring-fg {
+    fill: none; stroke: #48c6ff; stroke-width: 3.5; stroke-linecap: round;
+    stroke-dasharray: 169.65; stroke-dashoffset: 0;
+    filter: drop-shadow(0 0 4px rgba(72, 198, 255, 0.75));
+  }
+  .dash-bolt { width: 18px; height: 18px; color: #7ae2ff; filter: drop-shadow(0 0 6px #48c6ff); }
 
   .overlay {
     position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 20px;
@@ -139,13 +153,18 @@
   .stat { display: flex; flex-direction: column; gap: 2px; }
   .stat strong { font-size: 22px; }
   .stat span { font-size: 12px; color: var(--muted); }
-  @media (prefers-reduced-motion: reduce) { button, .boss-fill, .hud-combo, .xp-fill { transition: none; } }
+  .od-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ff7e47, #ffe87a); transition: width 120ms linear; }
+  .challenge-line { font-size: 11px; color: #7effc4; margin-top: 1px; }
+  .lb-box { margin: -8px 0 14px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .lb-row { display: flex; justify-content: space-between; padding: 2px 6px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .lb-row strong { color: var(--amber); }
+  @media (prefers-reduced-motion: reduce) { button, .boss-fill, .hud-combo, .xp-fill, .od-fill { transition: none; } }
   @media (max-width: 520px) {
     .hud { padding: 10px 12px; }
     .panel { padding: 20px 16px; }
     .left-dock { left: 8px; bottom: 12px; gap: 8px; }
-    .wep-btn { width: 50px; height: 38px; }
-    .action-btn { width: 56px; height: 56px; }
+    .wep-btn { width: 52px; height: 42px; }
+    .action-btn { width: 58px; height: 58px; }
   }
 </style>
 </head>
@@ -163,7 +182,9 @@
     <div class="xp-row">
       <span id="xp-label" class="xp-label">Úr. 1</span>
       <div class="xp-track"><div id="xp-fill" class="xp-fill"></div></div>
+      <div class="xp-track" style="width:66px"><div id="od-fill" class="od-fill"></div></div>
     </div>
+    <span id="challenge-line" class="challenge-line"></span>
   </div>
   <div class="hud-right">
     <span id="hud-hp" class="hud-meta" style="color:#eef5ff;font-weight:600">Trup 4/4 · Štít 1</span>
@@ -185,12 +206,26 @@
 <aside id="left-dock" class="left-dock hidden" aria-label="Zbraně a speciální střely">
   <div id="weapon-dock" class="weapon-dock"></div>
   <div class="special-stack">
+    <button id="btn-dash" type="button" class="action-btn" style="--btn-color:#48c6ff" aria-label="Fázový úhyb">
+      <svg class="dash-ring" viewBox="0 0 60 60" aria-hidden="true">
+        <circle class="dash-ring-bg" cx="30" cy="30" r="27"></circle>
+        <circle id="dash-ring-fg" class="dash-ring-fg" cx="30" cy="30" r="27"></circle>
+      </svg>
+      <span id="dash-state" class="count"><svg class="dash-bolt" viewBox="0 0 20 20" aria-hidden="true"><path d="M11.5 1.8 4.2 11h5.1l-1 7.2L15.8 9h-5.2z" fill="currentColor"/></svg></span>
+      <span class="key">Úhyb · Spc</span>
+    </button>
     <button id="btn-missile" type="button" class="action-btn" style="--btn-color:#ff7e47" aria-label="Odpálit rakety">
-      <span id="missile-count" class="count">4</span>
+      <span class="action-top">
+        <svg class="act-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.8c2.2 2.4 3.4 5.5 3.4 8.7l2 2.2v2.1l-2.6-.9H7.2l-2.6.9v-2.1l2-2.2C6.6 7.3 7.8 4.2 10 1.8z" fill="currentColor"/><circle cx="10" cy="8.2" r="1.4" fill="#1a0d08"/><path d="M8.5 15.2 10 18.4l1.5-3.2z" fill="#ffe57a"/></svg>
+        <span id="missile-count" class="count">4</span>
+      </span>
       <span class="key">Rakety · E</span>
     </button>
     <button id="btn-emp" type="button" class="action-btn" style="--btn-color:#c48eff" aria-label="Aktivovat EMP vlnu">
-      <span id="emp-count" class="count">2</span>
+      <span class="action-top">
+        <svg class="act-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6" fill="currentColor"/><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><circle cx="10" cy="10" r="8.2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3.2 2.6" opacity="0.65"/></svg>
+        <span id="emp-count" class="count">2</span>
+      </span>
       <span class="key">EMP · Q</span>
     </button>
   </div>
@@ -199,7 +234,7 @@
 <section id="title-overlay" class="overlay" aria-label="Hlavní menu">
   <div class="panel">
     <p id="title-best" class="best-line">Rekord 0 · Nejlepší vlna 1</p>
-    <h1 class="title-mark">Raketak</h1>
+    <h1 class="title-mark">RAKEŤÁK</h1>
     <p class="subtitle">8 levelů · 6 bossů · 4 typy zbraní · postupné vylepšování</p>
     <div id="ship-list" class="ship-grid" role="group" aria-label="Výběr lodi"></div>
     <button id="btn-play" type="button" class="primary-btn">Hrát</button>
@@ -238,6 +273,7 @@
       <div class="stat"><strong id="ov-bosses">0</strong><span>Bossové</span></div>
       <div class="stat"><strong id="ov-combo">×1</strong><span>Max kombo</span></div>
     </div>
+    <div id="lb-list" class="lb-box" aria-label="Nejlepší pokusy"></div>
     <div class="btn-row">
       <button id="btn-play-again" type="button" class="primary-btn">Hrát znovu</button>
       <button id="btn-menu-over" type="button" class="secondary-btn">Hlavní menu</button>

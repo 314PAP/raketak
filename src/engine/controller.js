@@ -9,6 +9,15 @@ import { createBackdrop, updateBackdrop } from './backgrounds.js';
 import { renderWorld } from './renderer.js';
 import { attachArcadeInput } from './input.js';
 
+const DASH_RING_LEN = 169.65;
+const DASH_BOLT_SVG = '<svg class="dash-bolt" viewBox="0 0 20 20" aria-hidden="true"><path d="M11.5 1.8 4.2 11h5.1l-1 7.2L15.8 9h-5.2z" fill="currentColor"/></svg>';
+const WEAPON_ICONS = {
+  plasma: '<svg class="wep-ico" viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="10" cy="10" rx="3.4" ry="7" fill="currentColor" opacity="0.35"/><ellipse cx="10" cy="10" rx="2.1" ry="5.5" fill="currentColor"/><circle cx="10" cy="7.5" r="1.4" fill="#fff"/></svg>',
+  laser: '<svg class="wep-ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="8.3" y="1.8" width="3.4" height="16.4" rx="1.7" fill="currentColor"/><rect x="9.4" y="2.2" width="1.2" height="15.6" rx="0.6" fill="#fff"/><path d="M4.5 10h2.5M13 10h2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity="0.7"/></svg>',
+  flak: '<svg class="wep-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.5V4.2M10 16.5 4.2 6.8M10 16.5 15.8 6.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="4.2" cy="5.6" r="1.6" fill="#fff"/><circle cx="10" cy="3.6" r="1.7" fill="#fff"/><circle cx="15.8" cy="5.6" r="1.6" fill="#fff"/></svg>',
+  ion: '<svg class="wep-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M11.8 2 5.4 10.6h4.2L8.2 18l6.4-8.8h-4.2z" fill="currentColor"/><circle cx="5.4" cy="10.6" r="1.3" fill="#fff"/><circle cx="14.6" cy="9.2" r="1.3" fill="#fff"/></svg>',
+};
+
 export function makeQaHook(simOrGame) {
   return () => {
     const s = simOrGame.state;
@@ -54,6 +63,9 @@ export function startArcade(doc = document, win = window) {
   const hudWeapon = el('hud-weapon');
   const xpFill = el('xp-fill');
   const xpLabel = el('xp-label');
+  const odFill = el('od-fill');
+  const challengeLine = el('challenge-line');
+  const lbList = el('lb-list');
   const bossHud = el('boss-hud');
   const bossName = el('boss-name');
   const bossFill = el('boss-fill');
@@ -70,6 +82,9 @@ export function startArcade(doc = document, win = window) {
   const btnPause = el('btn-pause');
   const btnMissile = el('btn-missile');
   const btnEmp = el('btn-emp');
+  const btnDash = el('btn-dash');
+  const dashState = el('dash-state');
+  const dashRingFg = el('dash-ring-fg');
   const missileCount = el('missile-count');
   const empCount = el('emp-count');
   const leftDock = el('left-dock');
@@ -123,7 +138,7 @@ export function startArcade(doc = document, win = window) {
       b.dataset.weapon = id;
       b.className = 'wep-btn';
       b.style.setProperty('--wcol', wt.color);
-      b.innerHTML = `<strong>${wt.short}</strong><span>${wt.key}</span>`;
+      b.innerHTML = `${WEAPON_ICONS[id] || ''}<span class="wep-meta"><strong>${wt.short}</strong><span>${wt.key}</span></span>`;
       b.setAttribute('aria-label', `Přepnout na ${wt.name}`);
       b.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
@@ -179,6 +194,10 @@ export function startArcade(doc = document, win = window) {
     e.stopPropagation(); audio.unlock();
     if (sim.state.mode === 'playing') input.triggerEmp();
   });
+  btnDash?.addEventListener('pointerdown', (e) => {
+    e.stopPropagation(); audio.unlock();
+    if (sim.state.mode === 'playing') input.triggerDash();
+  });
 
   win.addEventListener('resize', resize);
   win.addEventListener('blur', () => { if (sim.state.mode === 'playing') sim.pause(); });
@@ -207,6 +226,11 @@ export function startArcade(doc = document, win = window) {
         el('ov-kills').textContent = `${st.kills}`;
         el('ov-bosses').textContent = `${st.bossesKilled}`;
         el('ov-combo').textContent = `×${st.maxCombo}`;
+        if (lbList) {
+          lbList.innerHTML = (st.leaderboard || []).map((row, idx) =>
+            `<div class="lb-row"><span>${idx + 1}. ${row.ship} · V${row.wave}</span><strong>${Number(row.score).toLocaleString('cs-CZ')}</strong></div>`
+          ).join('');
+        }
       }
       syncWeaponDock();
     }
@@ -222,8 +246,27 @@ export function startArcade(doc = document, win = window) {
       if (hudWeapon) hudWeapon.textContent = `${wt.name} Lv ${sh.weaponLevel}${sh.overchargeTimer > 0 ? ' · Přetížení' : ''}`;
       if (xpFill) xpFill.style.width = `${Math.min(100, Math.round((st.xp / Math.max(1, st.xpNext)) * 100))}%`;
       if (xpLabel) xpLabel.textContent = `Úr. ${st.playerLevel}`;
+      if (odFill) odFill.style.width = sh.overchargeTimer > 0 ? `${Math.round((sh.overchargeTimer / 6.2) * 100)}%` : `${Math.round(st.overdrive || 0)}%`;
+      if (challengeLine) {
+        challengeLine.textContent = st.challenge
+          ? `Úkol: ${st.challenge.label} ${Math.min(st.challenge.progress, st.challenge.goal)}/${st.challenge.goal}`
+          : '';
+      }
       if (missileCount) missileCount.textContent = `${sh.missiles}`;
       if (empCount) empCount.textContent = `${sh.emp}`;
+      if (dashState) {
+        if (sh.dashCooldown <= 0) {
+          if (dashState.dataset.ready !== '1') { dashState.innerHTML = DASH_BOLT_SVG; dashState.dataset.ready = '1'; }
+        } else {
+          dashState.textContent = sh.dashCooldown.toFixed(1);
+          dashState.dataset.ready = '0';
+        }
+      }
+      if (dashRingFg) {
+        const pct = sh.dashCooldown <= 0 ? 1 : Math.max(0, Math.min(1, 1 - sh.dashCooldown / 1.6));
+        dashRingFg.style.strokeDashoffset = `${(DASH_RING_LEN * (1 - pct)).toFixed(1)}`;
+      }
+      btnDash?.classList.toggle('empty', sh.dashCooldown > 0);
       btnMissile?.classList.toggle('empty', sh.missiles <= 0);
       btnEmp?.classList.toggle('empty', sh.emp <= 0);
       syncWeaponDock();

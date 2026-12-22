@@ -62,6 +62,21 @@ export function drawProjectiles(ctx, state, sprites) {
   }
 
   for (const m of state.missiles) {
+    if (m.history && m.history.length > 1) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let i = 1; i < m.history.length; i++) {
+        const tFrac = i / m.history.length;
+        ctx.strokeStyle = `rgba(255, 200, 140, ${tFrac * 0.42})`;
+        ctx.lineWidth = tFrac * 5.2;
+        ctx.beginPath();
+        ctx.moveTo(m.history[i - 1].x, m.history[i - 1].y);
+        ctx.lineTo(m.history[i].x, m.history[i].y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     const ang = Math.atan2(m.vy, m.vx) + Math.PI / 2;
     sprites.drawGlow(ctx, m.x, m.y, 22, '#ff8c38', 0.68);
     ctx.save();

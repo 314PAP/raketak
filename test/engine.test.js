@@ -172,3 +172,31 @@ test('progressive level-up upgrades apply cleanly and resume play', () => {
   assert.equal(sim.state.playerLevel, 2);
 });
 
+test('dash grants brief invulnerability, near-miss rewards score, and overdrive activates at 100', () => {
+  const sim = createSimulation({ seed: 17 });
+  sim.startGame();
+  const s = sim.state.ship;
+  const x0 = s.x;
+  sim.step(DT, { dx: 1, dy: 0, fire: false, dash: true });
+  assert.ok(s.x > x0);
+  assert.ok(s.invuln > 0);
+  assert.ok(s.dashCooldown > 0);
+
+  s.invuln = 0;
+  sim.state.score = 0;
+  sim.state.enemyBullets.push({ x: s.x + 30, y: s.y, vx: 0, vy: 50, r: 5, color: '#f00', kind: 'orb', life: 2 });
+  sim.step(DT, { dx: 0, dy: 0, fire: false });
+  assert.ok(sim.state.nearMisses >= 1);
+  assert.ok(sim.state.score > 0);
+
+  sim.state.overdrive = 95;
+  sim.state.asteroids.push({
+    id: 8888, kind: 'ore', x: 100, y: 100, vx: 0, vy: 0, r: 20, hp: 1, maxHp: 20,
+    rot: 0, vrot: 0, pts: [], craters: [], flash: 0, score: 50, canSplit: false,
+  });
+  sim.damageTarget('asteroid', 0, 50, 100, 100, true);
+  assert.ok(sim.state.ship.overchargeTimer > 0);
+  assert.ok(sim.state.crits >= 1);
+});
+
+

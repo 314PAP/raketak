@@ -16,6 +16,7 @@ export function createArcadeInput() {
   let targetY = null;
   let queuedMissile = false;
   let queuedEmp = false;
+  let queuedDash = false;
   let queuedPause = false;
   let queuedMute = false;
   let queuedStart = false;
@@ -50,6 +51,7 @@ export function createArcadeInput() {
       }
       if (MUTE.has(e.key) || MUTE.has(e.code)) { queuedMute = true; return true; }
       if (mode === 'playing') {
+        if (e.key === ' ' || e.code === 'Space' || e.key === 'c' || e.key === 'C') { queuedDash = true; return true; }
         if (WEAPON_KEYS[e.key]) { queuedWeapon = WEAPON_KEYS[e.key]; return true; }
         if (e.key === 'Tab' || e.key === 'r' || e.key === 'R') { queuedCycleWeapon = true; return true; }
         if (MISSILE.has(e.key) || MISSILE.has(e.code)) { queuedMissile = true; return true; }
@@ -65,6 +67,7 @@ export function createArcadeInput() {
     },
     triggerMissile() { queuedMissile = true; },
     triggerEmp() { queuedEmp = true; },
+    triggerDash() { queuedDash = true; },
     setWeapon(w) { queuedWeapon = w; },
     consumeActions() {
       const out = {
@@ -78,9 +81,9 @@ export function createArcadeInput() {
     read() {
       const dx = (held.has('R') ? 1 : 0) - (held.has('L') ? 1 : 0);
       const dy = (held.has('D') ? 1 : 0) - (held.has('U') ? 1 : 0);
-      const missile = queuedMissile; const emp = queuedEmp;
-      queuedMissile = false; queuedEmp = false;
-      return { dx, dy, targetX, targetY, fire: true, missile, emp };
+      const missile = queuedMissile; const emp = queuedEmp; const dash = queuedDash;
+      queuedMissile = false; queuedEmp = false; queuedDash = false;
+      return { dx, dy, targetX, targetY, fire: true, missile, emp, dash };
     },
   };
 }

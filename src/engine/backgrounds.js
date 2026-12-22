@@ -1,18 +1,20 @@
 import { SECTORS, mulberry32 } from './constants.js';
+import { createSectorFx, updateSectorFx, drawSectorAtmosphere } from './sector-fx.js';
 
 export function createBackdrop(worldW, worldH, seed = 42) {
   const rng = mulberry32(seed);
   const stars = [];
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 155; i++) {
     const layer = i < 75 ? 0 : i < 125 ? 1 : 2;
     stars.push({
       x: rng(),
       y: rng(),
-      r: layer === 0 ? 0.7 + rng() * 0.6 : layer === 1 ? 1.1 + rng() * 0.8 : 1.7 + rng() * 1.1,
+      r: layer === 0 ? 0.7 + rng() * 0.6 : layer === 1 ? 1.1 + rng() * 0.8 : 1.8 + rng() * 1.2,
       speed: layer === 0 ? 18 : layer === 1 ? 48 : 108,
       twinkle: rng() * Math.PI * 2,
       hue: rng() < 0.72 ? '#e4f0ff' : rng() < 0.88 ? '#ffdcb0' : '#a8dcff',
       alpha: 0.35 + layer * 0.25 + rng() * 0.2,
+      cross: layer === 2 && rng() < 0.28,
     });
   }
 
@@ -40,11 +42,14 @@ export function createBackdrop(worldW, worldH, seed = 42) {
     planetX: 0.74,
     planetR: 120,
     time: 0,
+    rng,
+    sfx: createSectorFx(rng),
   };
 }
 
 export function updateBackdrop(bd, dt, speedMul = 1, worldH = 720) {
   bd.time += dt;
+  updateSectorFx(bd.sfx, dt, worldH, bd.rng);
   for (const s of bd.stars) {
     s.y += (s.speed * speedMul * dt) / worldH;
     if (s.y > 1.02) { s.y -= 1.04; s.x = ((s.x * 73.13 + bd.time * 0.37) % 1 + 1) % 1; }
@@ -162,14 +167,25 @@ export function drawBackdrop(ctx, bd, worldW, worldH, sectorIdx, overcharge = fa
   ctx.beginPath(); ctx.arc(mx, my, 18, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 
-  // Foreground fast stars
+  // Sector-specific skies, comets, and derelict satellites
+  drawSectorAtmosphere(ctx, bd.sfx, worldW, worldH, sectorIdx, bd.time);
+
+  // Foreground fast stars + 4-point diffraction cross glints
   for (let i = 0; i < bd.stars.length; i++) {
     const s = bd.stars[i];
     if (s.speed <= 55) continue;
+    const sx = s.x * worldW;
+    const sy = s.y * worldH;
     ctx.globalAlpha = s.alpha;
     ctx.fillStyle = s.hue;
-    const len = overcharge ? s.r * 5.5 : bossActive ? s.r * 1.2 : s.r * 2.2;
-    ctx.fillRect(s.x * worldW, s.y * worldH, s.r * 0.9, len);
+    const len = overcharge ? s.r * 5.8 : bossActive ? s.r * 1.3 : s.r * 2.2;
+    ctx.fillRect(sx, sy, s.r * 0.9, len);
+    if (s.cross && !overcharge) {
+      const tw = 0.45 + Math.sin(bd.time * 3.5 + s.twinkle) * 0.35;
+      ctx.globalAlpha = s.alpha * tw * 0.7;
+      ctx.fillRect(sx - 5.5, sy + s.r * 0.45, 11 + s.r * 0.9, 1);
+      ctx.fillRect(sx + s.r * 0.45 - 0.5, sy - 5, 1, 11 + s.r);
+    }
   }
   ctx.globalAlpha = 1;
 

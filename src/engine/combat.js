@@ -3,6 +3,7 @@ import { addShake, addFlash, addRing, addText, spawnSparks, spawnExplosion } fro
 import { createAsteroid, createGem, createPickup, choosePickupType, hitCircle } from './entities.js';
 import { damageBoss } from './bosses.js';
 import { sectorIndexForWave } from './waves.js';
+import { recordRun, advanceChallenge, chargeOverdrive } from './progression.js';
 
 export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bumpCombo, persist, wd }) {
   function grantXp(amount) {
@@ -38,6 +39,7 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
     else if (id === 'emp') { s.emp = Math.min(6, s.emp + 1); s.empRank++; }
     else if (id === 'magnet') s.magnetR = Math.round(s.magnetR * 1.45);
     else if (id === 'pods') s.podLevel = (s.podLevel || 0) + 1;
+    else if (id === 'crit') s.critChance = Math.min(0.65, (s.critChance || 0.14) + 0.12);
     state.pendingUpgrades = null;
     if (state.mode === 'levelup') state.mode = 'playing';
     addRing(fx, s.x, s.y, 12, 110, 0.45, '#ffe57a', 5);
@@ -63,23 +65,32 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
     persist();
   }
 
-  function damageTarget(kind, idx, dmg, hx, hy) {
+  function damageTarget(kind, idx, dmg, hx, hy, isCrit = false) {
     const rng = getRng();
+    const finalDmg = isCrit ? dmg * 2 : dmg;
+    if (isCrit && state.mode === 'playing') {
+      state.crits = (state.crits || 0) + 1;
+      addText(fx, hx, hy - 14, `KRIT ${Math.round(finalDmg)}!`, '#ff88b0', 14, 0.45);
+      emit('crit');
+      advanceChallenge(state, 'crits', 1, fx, rng, emit, awardScore, grantXp);
+    }
     if (kind === 'boss' && state.boss) {
-      damageBoss(state.boss, dmg, state, fx, emit, onBossDefeated);
-      spawnSparks(fx, rng, hx, hy, 3, state.boss.accent, 170, 2.2, 0.25);
+      damageBoss(state.boss, finalDmg, state, fx, emit, onBossDefeated);
+      spawnSparks(fx, rng, hx, hy, isCrit ? 6 : 3, isCrit ? '#ff99bb' : state.boss.accent, 170, 2.2, 0.25);
       return;
     }
     if (kind === 'asteroid') {
       const a = state.asteroids[idx];
       if (!a) return;
-      a.hp -= dmg; a.flash = 0.08;
+      a.hp -= finalDmg; a.flash = 0.08;
       spawnSparks(fx, rng, hx, hy, 3, a.kind === 'ore' ? '#ffd97a' : '#d6ccc2', 140, 2, 0.24);
       if (a.hp <= 0) {
         state.asteroids.splice(idx, 1);
         state.kills++; bumpCombo();
         awardScore(a.score, a.x, a.y, a.kind === 'ore' ? '#ffe07d' : '#f0e6dc');
         grantXp(a.kind === 'ore' ? 22 : 10);
+        chargeOverdrive(state, a.kind === 'ore' ? 10 : 5, fx, emit);
+        advanceChallenge(state, 'kills', 1, fx, rng, emit, awardScore, grantXp);
         spawnExplosion(fx, rng, a.x, a.y, a.r / 24, a.kind === 'ore' ? '#ffd452' : '#ff9842');
         addShake(fx, a.r > 26 ? 6.5 : 3.2, state.reducedMotion);
         emit('explode', { size: a.r / 26 });
@@ -98,13 +109,15 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
     if (kind === 'enemy') {
       const e = state.enemies[idx];
       if (!e) return;
-      e.hp -= dmg; e.flash = 0.09;
-      spawnSparks(fx, rng, hx, hy, 4, '#ffb566', 180, 2.2, 0.25);
+      e.hp -= finalDmg; e.flash = 0.09;
+      spawnSparks(fx, rng, hx, hy, isCrit ? 7 : 4, isCrit ? '#ff99bb' : '#ffb566', 180, 2.2, 0.25);
       if (e.hp <= 0) {
         state.enemies.splice(idx, 1);
         state.kills++; bumpCombo();
         awardScore(e.score, e.x, e.y, '#ffcb6b');
         grantXp(e.kind === 'gunship' ? 36 : 18);
+        chargeOverdrive(state, e.kind === 'gunship' ? 16 : 9, fx, emit);
+        advanceChallenge(state, 'kills', 1, fx, rng, emit, awardScore, grantXp);
         spawnExplosion(fx, rng, e.x, e.y, e.kind === 'gunship' ? 1.55 : 1.0, e.kind === 'mine' ? '#ff5566' : '#ff9842');
         addShake(fx, e.kind === 'gunship' ? 10 : 5, state.reducedMotion);
         emit('explode', { size: e.kind === 'gunship' ? 1.5 : 0.95 });
@@ -152,6 +165,8 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
     if (s.invuln > 0 || state.mode !== 'playing') return;
     if (s.shield > 0) {
       s.shield--; s.invuln = 1.15; s.shieldRegen = 0;
+      s.shieldHitTimer = 0.42;
+      s.shieldHitAngle = Math.PI * 1.5;
       addRing(fx, s.x, s.y, 14, 96, 0.42, '#5ad8ff', 6);
       addShake(fx, 9, state.reducedMotion);
       addFlash(fx, '#5ad8ff', 0.28, state.reducedMotion);
@@ -169,6 +184,7 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
     emit('playerHit', { shielded: false });
     if (s.hp <= 0) {
       state.mode = 'gameover'; state.totalKills += state.kills;
+      recordRun(state);
       persist();
       spawnExplosion(fx, rng, s.x, s.y, 2.0, '#ff8833');
       addText(fx, s.x, s.y - 24, 'ZNIČENA!', '#ff6e7a', 26, 1.5);
@@ -192,6 +208,8 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
   }
 
   function updateBullets(dt, isTitle) {
+    const rng = getRng();
+    const critP = (state.ship?.critChance || 0.14) + (state.ship?.overchargeTimer > 0 ? 0.2 : 0);
     for (let i = state.bullets.length - 1; i >= 0; i--) {
       const b = state.bullets[i];
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
@@ -200,7 +218,7 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
       if (state.boss && !state.boss.dying && (!b.hitIds || !b.hitIds.has(state.boss.id)) &&
           hitCircle(b.x, b.y, b.r, state.boss.x, state.boss.y, state.boss.r * 0.92)) {
         if (b.hitIds) b.hitIds.add(state.boss.id);
-        damageTarget('boss', 0, b.dmg, b.x, b.y);
+        damageTarget('boss', 0, b.dmg, b.x, b.y, !isTitle && rng() < critP);
         if (b.chain > 0) chainLightning(b.x, b.y, b.chain, b.dmg);
         if (!isTitle) emit('hit');
         if (b.pierce > 0) b.pierce--; else remove = true;
@@ -211,7 +229,7 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
           if (b.hitIds && b.hitIds.has(e.id)) continue;
           if (hitCircle(b.x, b.y, b.r, e.x, e.y, e.r)) {
             if (b.hitIds) b.hitIds.add(e.id);
-            damageTarget('enemy', j, b.dmg, b.x, b.y);
+            damageTarget('enemy', j, b.dmg, b.x, b.y, !isTitle && rng() < critP);
             if (b.chain > 0) chainLightning(b.x, b.y, b.chain, b.dmg);
             if (!isTitle) emit('hit');
             if (b.pierce > 0) b.pierce--; else { remove = true; break; }
@@ -224,7 +242,7 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
           if (b.hitIds && b.hitIds.has(a.id)) continue;
           if (hitCircle(b.x, b.y, b.r, a.x, a.y, a.r * 0.92)) {
             if (b.hitIds) b.hitIds.add(a.id);
-            damageTarget('asteroid', j, b.dmg, b.x, b.y);
+            damageTarget('asteroid', j, b.dmg, b.x, b.y, !isTitle && rng() < critP);
             if (b.chain > 0) chainLightning(b.x, b.y, b.chain, b.dmg);
             if (!isTitle) emit('hit');
             if (b.pierce > 0) b.pierce--; else { remove = true; break; }
@@ -312,6 +330,8 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
         state.score += g.value * state.combo;
         if (state.score > state.best) state.best = state.score;
         grantXp(g.value >= 60 ? 18 : 9);
+        chargeOverdrive(state, 3, fx, emit);
+        advanceChallenge(state, 'gems', 1, fx, getRng(), emit, awardScore, grantXp);
         emit('gem', { combo: state.combo });
       }
     }
