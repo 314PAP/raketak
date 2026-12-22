@@ -1,0 +1,6 @@
+{
+  "name": "pwr-project",
+  "private": true,
+  "type": "module",
+  "scripts": {"test": "node --test"}
+}

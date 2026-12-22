@@ -1,0 +1,16 @@
+How to play
+
+1. Unzip the download (double-click the .zip file on Windows or macOS, or run
+   `unzip` on Linux). You have done this if you are reading this file.
+2. Double-click index.html to open it in your web browser.
+
+That is all: no internet connection, installation or web server is needed.
+
+index.modules.html is the page as it is written in the project. It loads its
+JavaScript modules as separate files, which browsers only run from a web
+server, so you do not need it to play. To open it (for developers):
+  1. Open a terminal (Command Prompt on Windows) in this folder.
+  2. Run:  python3 -m http.server 8000
+     On Windows:  py -m http.server 8000
+     (Python is free from https://www.python.org/downloads/ if you do not have it.)
+  3. Open http://localhost:8000/index.modules.html in your web browser.
