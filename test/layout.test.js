@@ -23,7 +23,15 @@ test('index.html greps', () => {
 
 test('no absolute URLs', () => {
   const dir = new URL('../src/', import.meta.url);
-  const files = [new URL('../index.html', import.meta.url), ...readdirSync(dir).map((f) => new URL(f, dir))];
+  const files = [new URL('../index.html', import.meta.url)];
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const u = new URL(e.name + (e.isDirectory() ? '/' : ''), dir);
+    if (e.isDirectory()) {
+      for (const f of readdirSync(u)) if (f.endsWith('.js')) files.push(new URL(f, u));
+    } else if (e.name.endsWith('.js')) {
+      files.push(u);
+    }
+  }
   for (const f of files) assert.doesNotMatch(readFileSync(f, 'utf8'), /https?:\/\//, String(f));
 });
 

@@ -1,0 +1,174 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createSimulation } from '../src/engine/simulation.js';
+import { createArcadeInput } from '../src/engine/input.js';
+import { renderWorld } from '../src/engine/renderer.js';
+import { createBackdrop } from '../src/engine/backgrounds.js';
+import { createSpriteBank } from '../src/engine/sprites.js';
+import { createBoss } from '../src/engine/bosses.js';
+import { DT } from '../src/engine/constants.js';
+
+const stubCtx = () => {
+  const grad = { addColorStop() {} };
+  return new Proxy({}, {
+    get: (_, k) => {
+      if (k === 'createLinearGradient' || k === 'createRadialGradient') return () => grad;
+      return () => {};
+    },
+    set: () => true,
+  });
+};
+
+test('every source file stays strictly <= 420 lines', () => {
+  const files = ['index.html', 'server.js'];
+  for (const d of ['src', 'src/engine']) {
+    for (const f of readdirSync(d)) {
+      if (f.endsWith('.js')) files.push(join(d, f));
+    }
+  }
+  for (const f of files) {
+    const lines = readFileSync(f, 'utf8').split('\n').length;
+    assert.ok(lines <= 420, `${f} has ${lines} lines (limit 420)`);
+  }
+});
+
+test('ship selection changes stats and startGame resets cleanly', () => {
+  const sim = createSimulation({ seed: 7 });
+  assert.equal(sim.state.mode, 'title');
+  sim.selectShip('titan');
+  assert.equal(sim.state.ship.maxHp, 6);
+  assert.equal(sim.state.ship.maxShield, 2);
+  sim.selectShip('fantom');
+  assert.equal(sim.state.ship.maxHp, 3);
+  sim.startGame();
+  assert.equal(sim.state.mode, 'playing');
+  assert.equal(sim.state.score, 0);
+  assert.equal(sim.state.wave, 1);
+});
+
+test('primary weapons fire, homing missiles launch, EMP clears enemy bullets', () => {
+  const sim = createSimulation({ seed: 9 });
+  sim.startGame();
+  for (let i = 0; i < 20; i++) sim.step(DT, { dx: 0, dy: 0, fire: true, missile: false, emp: false });
+  assert.ok(sim.state.bullets.length > 0);
+
+  const m0 = sim.state.ship.missiles;
+  sim.step(DT, { dx: 0, dy: 0, fire: true, missile: true, emp: false });
+  assert.equal(sim.state.ship.missiles, m0 - 1);
+  assert.ok(sim.state.missiles.length >= 2);
+
+  sim.state.enemyBullets.push({ x: 200, y: 200, vx: 0, vy: 50, r: 5, color: '#f00', kind: 'orb', life: 3 });
+  const e0 = sim.state.ship.emp;
+  sim.step(DT, { dx: 0, dy: 0, fire: true, missile: false, emp: true });
+  assert.equal(sim.state.ship.emp, e0 - 1);
+  assert.equal(sim.state.enemyBullets.length, 0);
+});
+
+test('boss transitions through phases and advances wave on defeat', () => {
+  const sim = createSimulation({ seed: 3 });
+  sim.startGame();
+  const boss = createBoss(0, sim.state.worldW);
+  boss.entering = false;
+  boss.y = 120;
+  sim.state.boss = boss;
+
+  sim.damageTarget('boss', 0, boss.maxHp * 0.4, boss.x, boss.y);
+  assert.equal(boss.phase, 2);
+  sim.damageTarget('boss', 0, boss.maxHp * 0.35, boss.x, boss.y);
+  assert.equal(boss.phase, 3);
+  sim.damageTarget('boss', 0, boss.maxHp, boss.x, boss.y);
+  assert.equal(boss.dying, true);
+  assert.equal(sim.state.bossesKilled, 1);
+  assert.equal(sim.state.wave, 2);
+});
+
+test('attract mode runs live combat and renderer handles all states', () => {
+  const sim = createSimulation({ seed: 5, worldW: 640 });
+  const bd = createBackdrop(640, 720, 42);
+  const sp = createSpriteBank();
+  for (let i = 0; i < 60; i++) sim.step(DT);
+  assert.doesNotThrow(() => renderWorld(stubCtx(), sim, bd, sp, 1280, 720));
+
+  sim.startGame();
+  sim.state.boss = createBoss(2, 640);
+  sim.state.boss.entering = false;
+  sim.state.boss.beam = { state: 'fire', timer: 0.5, x: 320, width: 40 };
+  sim.step(DT, { dx: 1, dy: 0, fire: true, missile: true, emp: false });
+  assert.doesNotThrow(() => renderWorld(stubCtx(), sim, bd, sp, 1280, 720));
+
+  sim.state.mode = 'gameover';
+  assert.doesNotThrow(() => renderWorld(stubCtx(), sim, bd, sp, 390, 844));
+});
+
+test('input controller queues missile, emp, pause, mute, and pointer drag', () => {
+  const inp = createArcadeInput();
+  inp.handleKeyDown({ key: 'ArrowLeft' }, 'playing');
+  inp.handleKeyDown({ key: 'e' }, 'playing');
+  inp.handleKeyDown({ key: 'q' }, 'playing');
+  const r = inp.read();
+  assert.equal(r.dx, -1);
+  assert.equal(r.missile, true);
+  assert.equal(r.emp, true);
+  assert.equal(inp.read().missile, false);
+
+  inp.handleKeyDown({ key: 'p' }, 'playing');
+  inp.handleKeyDown({ key: 'm' }, 'playing');
+  const a = inp.consumeActions();
+  assert.equal(a.pause, true);
+  assert.equal(a.mute, true);
+
+  inp.handlePointer('pointerdown', 210, 420);
+  assert.equal(inp.read().targetX, 210);
+  inp.handlePointer('pointerup', 210, 420);
+  assert.equal(inp.read().targetX, null);
+});
+
+test('all 4 weapon types fire distinct projectiles and cycle cleanly', () => {
+  const sim = createSimulation({ seed: 11 });
+  sim.startGame();
+  const seen = new Set();
+  for (const w of ['plasma', 'laser', 'flak', 'ion']) {
+    sim.setWeaponType(w);
+    sim.state.bullets.length = 0;
+    sim.state.ship.fireTimer = 0;
+    sim.step(DT, { dx: 0, dy: 0, fire: true });
+    assert.ok(sim.state.bullets.length > 0, `no bullets for ${w}`);
+    seen.add(sim.state.bullets[0].kind);
+  }
+  assert.equal(seen.size, 4);
+  sim.setWeaponType('ion');
+  sim.cycleWeapon();
+  assert.equal(sim.state.ship.weaponType, 'plasma');
+});
+
+test('all 6 boss archetypes create and render without error', () => {
+  const sim = createSimulation({ seed: 12, worldW: 640 });
+  const bd = createBackdrop(640, 720, 42);
+  const sp = createSpriteBank();
+  sim.startGame();
+  for (let tier = 0; tier < 6; tier++) {
+    const b = createBoss(tier, 640);
+    b.entering = false;
+    sim.state.boss = b;
+    assert.doesNotThrow(() => renderWorld(stubCtx(), sim, bd, sp, 1280, 720));
+  }
+});
+
+test('progressive level-up upgrades apply cleanly and resume play', () => {
+  const sim = createSimulation({ seed: 13 });
+  sim.startGame();
+  sim.state.xp = sim.state.xpNext - 1;
+  sim.state.asteroids.push({
+    id: 9999, kind: 'ore', x: 200, y: 200, vx: 0, vy: 0, r: 20, hp: 1, maxHp: 20,
+    rot: 0, vrot: 0, pts: [], craters: [], flash: 0, score: 100, canSplit: false,
+  });
+  sim.damageTarget('asteroid', 0, 50, 200, 200);
+  assert.equal(sim.state.mode, 'levelup');
+  assert.equal(sim.state.pendingUpgrades.length, 3);
+  sim.chooseUpgrade(sim.state.pendingUpgrades[0].id);
+  assert.equal(sim.state.mode, 'playing');
+  assert.equal(sim.state.playerLevel, 2);
+});
+
