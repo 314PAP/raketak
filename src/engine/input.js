@@ -60,6 +60,7 @@ export function createArcadeInput() {
       return false;
     },
     handleKeyUp(e) { const k = keyDir(e); if (k) held.delete(k); },
+    clearKeys() { held.clear(); },
     handlePointer(type, wx, wy) {
       if (type === 'pointerdown') { pointerDown = true; targetX = wx; targetY = wy; }
       else if (type === 'pointermove') { if (pointerDown) { targetX = wx; targetY = wy; } }
@@ -112,7 +113,7 @@ export function attachArcadeInput(win, canvas, toWorld, getMode, onFirstGesture,
       input.handlePointer('pointercancel', 0, 0);
     }
   };
-  win.addEventListener('blur', () => clearPointer(null));
+  win.addEventListener('blur', () => { clearPointer(null); input.clearKeys(); });
   win.addEventListener('pointerup', clearPointer);
   win.addEventListener('pointercancel', clearPointer);
 

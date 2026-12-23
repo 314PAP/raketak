@@ -27,40 +27,44 @@ export function createAudio() {
   function tone(freq0, freq1, dur, type = 'sine', gain = 0.08, delay = 0) {
     const c = ensure();
     if (!c) return;
-    const t0 = c.currentTime + delay;
-    const osc = c.createOscillator();
-    const g = c.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(Math.max(20, freq0), t0);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq1), t0 + dur);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(gain, t0 + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(g);
-    g.connect(c.destination);
-    osc.start(t0);
-    osc.stop(t0 + dur + 0.02);
+    try {
+      const t0 = c.currentTime + delay;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(20, freq0), t0);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq1), t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(gain, t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+    } catch { /* ignore Web Audio errors on mobile */ }
   }
 
   function noise(dur, freq, q, gain = 0.12, delay = 0) {
     const c = ensure();
     if (!c || !noiseBuf) return;
-    const t0 = c.currentTime + delay;
-    const src = c.createBufferSource();
-    src.buffer = noiseBuf;
-    const flt = c.createBiquadFilter();
-    flt.type = 'lowpass';
-    flt.frequency.setValueAtTime(freq, t0);
-    flt.frequency.exponentialRampToValueAtTime(Math.max(60, freq * 0.2), t0 + dur);
-    flt.Q.value = q;
-    const g = c.createGain();
-    g.gain.setValueAtTime(gain, t0);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    src.connect(flt);
-    flt.connect(g);
-    g.connect(c.destination);
-    src.start(t0);
-    src.stop(t0 + dur + 0.02);
+    try {
+      const t0 = c.currentTime + delay;
+      const src = c.createBufferSource();
+      src.buffer = noiseBuf;
+      const flt = c.createBiquadFilter();
+      flt.type = 'lowpass';
+      flt.frequency.setValueAtTime(freq, t0);
+      flt.frequency.exponentialRampToValueAtTime(Math.max(60, freq * 0.2), t0 + dur);
+      flt.Q.value = q;
+      const g = c.createGain();
+      g.gain.setValueAtTime(gain, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(flt);
+      flt.connect(g);
+      g.connect(c.destination);
+      src.start(t0);
+      src.stop(t0 + dur + 0.02);
+    } catch { /* ignore Web Audio errors on mobile */ }
   }
 
   return {

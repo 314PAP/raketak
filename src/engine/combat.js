@@ -1,11 +1,12 @@
 import { MAX_WEAPON_LEVEL, UPGRADE_POOL, clamp } from './constants.js';
-import { addShake, addFlash, addRing, addText, spawnSparks, spawnExplosion } from './particles.js';
+import { addShake, addFlash, addRing, addBolt, addText, spawnSparks, spawnExplosion } from './particles.js';
 import { createAsteroid, createGem, createPickup, choosePickupType, hitCircle } from './entities.js';
 import { damageBoss } from './bosses.js';
 import { sectorIndexForWave } from './waves.js';
 import { recordRun, advanceChallenge, chargeOverdrive } from './progression.js';
 
 export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bumpCombo, persist, wd }) {
+  let blastDepth = 0;
   function grantXp(amount) {
     if (state.mode !== 'playing' || state.pendingUpgrades) return;
     state.xp += Math.round(amount * (state.ship?.xpMul || 1));
@@ -58,7 +59,7 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
     state.kills++;
     awardScore(boss.score, boss.x, boss.y - 10, '#ffe57a');
     bumpCombo();
-    for (let i = 0; i < 18; i++) state.gems.push(createGem(rng, boss.x, boss.y, 75));
+    for (let i = 0; i < 18 && state.gems.length < 130; i++) state.gems.push(createGem(rng, boss.x, boss.y, 75));
     state.pickups.push(createPickup(boss.x - 42, boss.y, state.ship.weaponLevel < MAX_WEAPON_LEVEL ? 'weapon' : 'overcharge'));
     state.pickups.push(createPickup(boss.x + 42, boss.y, 'missile'));
     state.pickups.push(createPickup(boss.x, boss.y - 18, state.ship.hp < state.ship.maxHp ? 'repair' : 'shield'));
@@ -72,19 +73,23 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
     persist();
   }
 
+  const hitById = (kind, arr, id, dmg, hx, hy) => {
+    const k = arr.findIndex((o) => o.id === id);
+    if (k >= 0) damageTarget(kind, k, dmg, hx, hy);
+  };
+
   function detonateVolatile(ax, ay, radius = 115, blastDmg = 85) {
+    if (blastDepth >= 3) return;
+    blastDepth++;
     addRing(fx, ax, ay, 8, radius, 0.42, '#ff5c99', 6);
-    for (let j = state.enemies.length - 1; j >= 0; j--) {
-      const e = state.enemies[j];
-      if (Math.hypot(e.x - ax, e.y - ay) <= radius + e.r) damageTarget('enemy', j, blastDmg, e.x, e.y);
-    }
-    for (let j = state.asteroids.length - 1; j >= 0; j--) {
-      const a = state.asteroids[j];
-      if (Math.hypot(a.x - ax, a.y - ay) <= radius + a.r) damageTarget('asteroid', j, blastDmg, a.x, a.y);
-    }
+    const eHits = state.enemies.filter((e) => Math.hypot(e.x - ax, e.y - ay) <= radius + e.r).map((e) => ({ id: e.id, x: e.x, y: e.y }));
+    const aHits = state.asteroids.filter((a) => Math.hypot(a.x - ax, a.y - ay) <= radius + a.r).map((a) => ({ id: a.id, x: a.x, y: a.y }));
+    for (const h of eHits) hitById('enemy', state.enemies, h.id, blastDmg, h.x, h.y);
+    for (const h of aHits) hitById('asteroid', state.asteroids, h.id, blastDmg, h.x, h.y);
     if (state.boss && !state.boss.dying && Math.hypot(state.boss.x - ax, state.boss.y - ay) <= radius + state.boss.r) {
       damageTarget('boss', 0, blastDmg, ax, ay);
     }
+    blastDepth--;
   }
 
   function damageTarget(kind, idx, dmg, hx, hy, isCrit = false) {
@@ -118,15 +123,12 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
         addShake(fx, a.r > 26 || a.kind === 'volatile' ? 7 : 3.2, state.reducedMotion);
         emit('explode', { size: a.r / 26 });
         if (a.kind === 'volatile') detonateVolatile(a.x, a.y);
-        if (a.canSplit) {
-          for (let k = -1; k <= 1; k += 2) {
-            state.asteroids.push(createAsteroid(rng, a.x + k * 10, a.y, a.r * 0.56, a.vy * 1.15, 'rock', a.vx + k * 58));
-          }
+        if (a.canSplit && state.asteroids.length < 40) {
+          for (let k = -1; k <= 1; k += 2) state.asteroids.push(createAsteroid(rng, a.x + k * 10, a.y, a.r * 0.56, a.vy * 1.15, 'rock', a.vx + k * 58));
         }
         const gemCount = a.kind === 'ore' ? 3 : 1;
-        for (let g = 0; g < gemCount; g++) state.gems.push(createGem(rng, a.x, a.y, a.kind === 'ore' ? 40 : 20));
-        if (a.kind === 'ore' && rng() < 0.42) state.pickups.push(createPickup(a.x, a.y, choosePickupType(rng, state)));
-        else if (rng() < 0.08) state.pickups.push(createPickup(a.x, a.y, choosePickupType(rng, state)));
+        for (let g = 0; g < gemCount && state.gems.length < 120; g++) state.gems.push(createGem(rng, a.x, a.y, a.kind === 'ore' ? 40 : 20));
+        if (state.pickups.length < 16 && ((a.kind === 'ore' && rng() < 0.42) || rng() < 0.08)) state.pickups.push(createPickup(a.x, a.y, choosePickupType(rng, state)));
       }
       return;
     }
@@ -145,15 +147,15 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
         spawnExplosion(fx, rng, e.x, e.y, e.kind === 'gunship' ? 1.55 : 1.0, e.kind === 'mine' ? '#ff5566' : e.kind === 'interceptor' ? '#c878ff' : '#ff9842');
         addShake(fx, e.kind === 'gunship' ? 10 : 5, state.reducedMotion);
         emit('explode', { size: e.kind === 'gunship' ? 1.5 : 0.95 });
-        if (e.kind === 'mine') {
+        if (e.kind === 'mine' && state.enemyBullets.length < 220) {
           for (let k = 0; k < 6; k++) {
             const ang = (k / 6) * Math.PI * 2 + e.rot;
             state.enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * 165, vy: Math.sin(ang) * 165, r: 4.5, color: '#ff5c72', kind: 'orb', life: 2.2 });
           }
         }
         const gCount = e.kind === 'gunship' ? 5 : e.kind === 'interceptor' ? 3 : 2;
-        for (let g = 0; g < gCount; g++) state.gems.push(createGem(rng, e.x, e.y, e.kind === 'gunship' ? 55 : 30));
-        if (e.kind === 'gunship' || rng() < 0.22) state.pickups.push(createPickup(e.x, e.y, choosePickupType(rng, state)));
+        for (let g = 0; g < gCount && state.gems.length < 120; g++) state.gems.push(createGem(rng, e.x, e.y, e.kind === 'gunship' ? 55 : 30));
+        if (state.pickups.length < 16 && (e.kind === 'gunship' || rng() < 0.22)) state.pickups.push(createPickup(e.x, e.y, choosePickupType(rng, state)));
       }
     }
   }
@@ -162,24 +164,22 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
     let cx = originX; let cy = originY;
     const hitSet = new Set();
     for (let j = 0; j < jumps; j++) {
-      let best = null; let bestKind = ''; let bestIdx = -1; let bestD = 155;
-      for (let i = 0; i < state.enemies.length; i++) {
-        const e = state.enemies[i];
+      let best = null; let bestKind = ''; let bestD = 155;
+      for (const e of state.enemies) {
         if (hitSet.has(e.id)) continue;
         const d = Math.hypot(e.x - cx, e.y - cy);
-        if (d > 4 && d < bestD) { bestD = d; best = e; bestKind = 'enemy'; bestIdx = i; }
+        if (d > 4 && d < bestD) { bestD = d; best = e; bestKind = 'enemy'; }
       }
-      for (let i = 0; i < state.asteroids.length; i++) {
-        const a = state.asteroids[i];
+      for (const a of state.asteroids) {
         if (hitSet.has(a.id)) continue;
         const d = Math.hypot(a.x - cx, a.y - cy);
-        if (d > 4 && d < bestD) { bestD = d; best = a; bestKind = 'asteroid'; bestIdx = i; }
+        if (d > 4 && d < bestD) { bestD = d; best = a; bestKind = 'asteroid'; }
       }
       if (!best) break;
       hitSet.add(best.id);
-      fx.bolts.push({ x1: cx, y1: cy, x2: best.x, y2: best.y, life: 0.16, maxLife: 0.16, color: '#d0a8ff' });
+      addBolt(fx, cx, cy, best.x, best.y, 0.16, '#d0a8ff');
       cx = best.x; cy = best.y;
-      damageTarget(bestKind, bestIdx, dmg * 0.72, best.x, best.y);
+      hitById(bestKind, bestKind === 'enemy' ? state.enemies : state.asteroids, best.id, dmg * 0.72, best.x, best.y);
     }
   }
 
@@ -236,6 +236,7 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
     const critP = (state.ship?.critChance || 0.14) + (state.ship?.overchargeTimer > 0 ? 0.2 : 0);
     for (let i = state.bullets.length - 1; i >= 0; i--) {
       const b = state.bullets[i];
+      if (!b) continue;
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
       if (b.life <= 0 || b.y < -40 || b.x < -40 || b.x > state.worldW + 40) { state.bullets.splice(i, 1); continue; }
       let remove = false;
@@ -250,11 +251,12 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
       if (!remove) {
         for (let j = state.enemies.length - 1; j >= 0; j--) {
           const e = state.enemies[j];
-          if (b.hitIds && b.hitIds.has(e.id)) continue;
+          if (!e || (b.hitIds && b.hitIds.has(e.id))) continue;
           if (hitCircle(b.x, b.y, b.r, e.x, e.y, e.r)) {
             if (b.hitIds) b.hitIds.add(e.id);
             damageTarget('enemy', j, b.dmg, b.x, b.y, !isTitle && rng() < critP);
             if (b.chain > 0) chainLightning(b.x, b.y, b.chain, b.dmg);
+            j = Math.min(j, state.enemies.length);
             if (!isTitle) emit('hit');
             if (b.pierce > 0) b.pierce--; else { remove = true; break; }
           }
@@ -263,11 +265,12 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
       if (!remove) {
         for (let j = state.asteroids.length - 1; j >= 0; j--) {
           const a = state.asteroids[j];
-          if (b.hitIds && b.hitIds.has(a.id)) continue;
+          if (!a || (b.hitIds && b.hitIds.has(a.id))) continue;
           if (hitCircle(b.x, b.y, b.r, a.x, a.y, a.r * 0.92)) {
             if (b.hitIds) b.hitIds.add(a.id);
             damageTarget('asteroid', j, b.dmg, b.x, b.y, !isTitle && rng() < critP);
             if (b.chain > 0) chainLightning(b.x, b.y, b.chain, b.dmg);
+            j = Math.min(j, state.asteroids.length);
             if (!isTitle) emit('hit');
             if (b.pierce > 0) b.pierce--; else { remove = true; break; }
           }
@@ -281,14 +284,19 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
     const s = state.ship;
     for (let i = state.asteroids.length - 1; i >= 0; i--) {
       const a = state.asteroids[i];
+      if (!a) continue;
       a.x += a.vx * dt; a.y += a.vy * dt; a.rot += a.vrot * dt;
       if (a.flash > 0) a.flash = Math.max(0, a.flash - dt);
       if (a.x < a.r || a.x > state.worldW - a.r) a.vx *= -0.8;
       if (a.y - a.r > state.worldH + 40) { state.asteroids.splice(i, 1); continue; }
-      if (!isTitle && hitCircle(a.x, a.y, a.r * 0.78, s.x, s.y, s.r)) { hurtPlayer(); damageTarget('asteroid', i, 999, a.x, a.y); }
+      if (!isTitle && hitCircle(a.x, a.y, a.r * 0.78, s.x, s.y, s.r)) {
+        hurtPlayer(); if (state.mode !== 'playing') break;
+        damageTarget('asteroid', i, 999, a.x, a.y); i = Math.min(i, state.asteroids.length);
+      }
     }
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const e = state.enemies[i];
+      if (!e) continue;
       e.age = (e.age || 0) + dt;
       if (e.flash > 0) e.flash = Math.max(0, e.flash - dt);
       if (e.kind === 'drone') {
@@ -299,7 +307,7 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
         if (e.fireTimer <= 0 && e.y > 20 && e.y < state.worldH - 180) {
           e.fireTimer = 1.85;
           const ang = Math.atan2(s.y - e.y, s.x - e.x);
-          state.enemyBullets.push({ x: e.x, y: e.y + 12, vx: Math.cos(ang) * 235, vy: Math.sin(ang) * 235, r: 5, color: '#ff6e4a', kind: 'needle', life: 4 });
+          if (state.enemyBullets.length < 220) state.enemyBullets.push({ x: e.x, y: e.y + 12, vx: Math.cos(ang) * 235, vy: Math.sin(ang) * 235, r: 5, color: '#ff6e4a', kind: 'needle', life: 4 });
         }
       } else if (e.kind === 'mine') {
         e.rot += dt * 1.8; e.pulse += dt * 6;
@@ -314,7 +322,7 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
         if (e.telegraphTimer > 0) {
           e.telegraphTimer -= dt;
           if (e.telegraphTimer <= 0) {
-            state.enemyBullets.push({ x: e.x, y: e.y + 16, vx: Math.cos(e.aimAngle) * 395, vy: Math.sin(e.aimAngle) * 395, r: 5.5, color: '#d878ff', kind: 'needle', life: 3.4 });
+            if (state.enemyBullets.length < 220) state.enemyBullets.push({ x: e.x, y: e.y + 16, vx: Math.cos(e.aimAngle) * 395, vy: Math.sin(e.aimAngle) * 395, r: 5.5, color: '#d878ff', kind: 'needle', life: 3.4 });
             e.fireTimer = 2.3;
           }
         } else {
@@ -331,7 +339,7 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
         e.fireTimer -= dt;
         if (e.fireTimer <= 0 && e.y > 25) {
           e.fireTimer = 2.0;
-          for (let k = -1; k <= 1; k++) {
+          for (let k = -1; k <= 1 && state.enemyBullets.length < 220; k++) {
             const ang = Math.PI / 2 + k * 0.28;
             state.enemyBullets.push({ x: e.x + k * 14, y: e.y + 20, vx: Math.cos(ang) * 215, vy: Math.sin(ang) * 215, r: 5.5, color: '#ff5268', kind: 'orb', life: 4.5 });
           }
@@ -339,7 +347,10 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
       }
       e.x = clamp(e.x, 22, state.worldW - 22);
       if (e.y > state.worldH + 70) { state.enemies.splice(i, 1); continue; }
-      if (!isTitle && hitCircle(e.x, e.y, e.r * 0.82, s.x, s.y, s.r)) { hurtPlayer(); damageTarget('enemy', i, 999, e.x, e.y); }
+      if (!isTitle && hitCircle(e.x, e.y, e.r * 0.82, s.x, s.y, s.r)) {
+        hurtPlayer(); if (state.mode !== 'playing') break;
+        damageTarget('enemy', i, 999, e.x, e.y); i = Math.min(i, state.enemies.length);
+      }
     }
     for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
       const b = state.enemyBullets[i];

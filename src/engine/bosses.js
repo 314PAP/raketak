@@ -40,7 +40,7 @@ export function createBoss(tier, worldW) {
 
 function fireFan(state, x, y, count, spread, speed, color, r = 6) {
   const base = Math.PI / 2;
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < count && state.enemyBullets.length < 220; i++) {
     const t = count === 1 ? 0 : (i / (count - 1)) - 0.5;
     const a = base + t * spread;
     state.enemyBullets.push(createEnemyBullet(x, y, Math.cos(a) * speed, Math.sin(a) * speed, r, color, 'orb'));
@@ -49,7 +49,7 @@ function fireFan(state, x, y, count, spread, speed, color, r = 6) {
 
 function fireAimed(state, x, y, count, spread, speed, color, r = 6) {
   const base = Math.atan2(state.ship.y - y, state.ship.x - x);
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < count && state.enemyBullets.length < 220; i++) {
     const t = count === 1 ? 0 : (i / (count - 1)) - 0.5;
     const a = base + t * spread;
     state.enemyBullets.push(createEnemyBullet(x, y, Math.cos(a) * speed, Math.sin(a) * speed, r, color, 'needle'));
@@ -57,7 +57,7 @@ function fireAimed(state, x, y, count, spread, speed, color, r = 6) {
 }
 
 function fireRing(state, x, y, count, speed, offsetAngle, color, r = 5.5) {
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < count && state.enemyBullets.length < 220; i++) {
     const a = offsetAngle + (i / count) * Math.PI * 2;
     state.enemyBullets.push(createEnemyBullet(x, y, Math.cos(a) * speed, Math.sin(a) * speed, r, color, 'orb'));
   }
@@ -228,8 +228,10 @@ export function updateBoss(boss, dt, state, fx, rng, emit, onRemoved) {
       boss.beam = { state: 'charge', timer: 0.95, x: boss.x, width: 34 + boss.phase * 8 };
       boss.specialTimer = Math.max(4.4, 7.0 - boss.phase * 0.7);
     } else {
-      state.enemies.push(createMine(rng, boss.x - 56, boss.y + 36, state.wave));
-      state.enemies.push(createMine(rng, boss.x + 56, boss.y + 36, state.wave));
+      if (state.enemies.length < 10) {
+        state.enemies.push(createMine(rng, boss.x - 56, boss.y + 36, state.wave));
+        state.enemies.push(createMine(rng, boss.x + 56, boss.y + 36, state.wave));
+      }
       if (boss.phase >= 2 && state.enemies.length < 8) {
         state.enemies.push(createDrone(rng, boss.x, boss.y + 30, state.wave));
       }

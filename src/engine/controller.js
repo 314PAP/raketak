@@ -92,11 +92,17 @@ export function startArcade(doc = document, win = window) {
   el('btn-menu-pause')?.addEventListener('click', () => { sim.toTitle(); hud.renderShipButtons(); hud.syncUi(true); });
   el('btn-play-again')?.addEventListener('click', () => { audio.unlock(); sim.restart(); hud.syncUi(true); });
   el('btn-menu-over')?.addEventListener('click', () => { sim.toTitle(); hud.renderShipButtons(); hud.syncUi(true); });
-  btnPause?.addEventListener('click', () => { audio.unlock(); sim.togglePause(); hud.syncUi(true); });
-  btnMute?.addEventListener('click', () => syncMuteUi(audio.toggleMute()));
+  btnPause?.addEventListener('click', (e) => { if (e.detail > 0) btnPause.blur(); audio.unlock(); sim.togglePause(); hud.syncUi(true); });
+  btnMute?.addEventListener('click', (e) => { if (e.detail > 0) btnMute.blur(); syncMuteUi(audio.toggleMute()); });
 
+  win.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const iosModal = el('ios-install-modal');
+    if (iosModal && !iosModal.classList.contains('hidden')) { iosModal.classList.add('hidden'); return; }
+    if (hangarModal && !hangarModal.classList.contains('hidden')) closeHangar();
+  }, true);
   win.addEventListener('resize', resize);
-  win.addEventListener('blur', () => { if (sim.state.mode === 'playing') sim.pause(); });
+  win.addEventListener('blur', () => { if (sim.state.mode === 'playing') { sim.pause(); hud.syncUi(true); } });
 
   resize();
   hud.syncUi(true);
@@ -107,15 +113,17 @@ export function startArcade(doc = document, win = window) {
 
   function stepFrame() {
     const acts = input.consumeActions();
+    const iosModal = el('ios-install-modal');
+    const modalOpen = Boolean((hangarModal && !hangarModal.classList.contains('hidden')) || (iosModal && !iosModal.classList.contains('hidden')));
     if (acts.mute) syncMuteUi(audio.toggleMute());
-    if (acts.pause) { sim.togglePause(); hud.syncUi(true); }
+    if (acts.pause && !modalOpen) { sim.togglePause(); hud.syncUi(true); }
     if (acts.upgradeIdx !== null && sim.state.mode === 'levelup' && sim.state.pendingUpgrades) {
       const up = sim.state.pendingUpgrades[acts.upgradeIdx];
       if (up) { sim.chooseUpgrade(up.id); hud.syncUi(true); }
     }
     if (acts.weapon) { sim.setWeaponType(acts.weapon); audio.gem(5); hud.syncWeaponDock(); }
     if (acts.cycleWeapon) { sim.cycleWeapon(); audio.gem(5); hud.syncWeaponDock(); }
-    if (acts.start && (sim.state.mode === 'title' || sim.state.mode === 'gameover')) {
+    if (acts.start && !modalOpen && (sim.state.mode === 'title' || sim.state.mode === 'gameover')) {
       sim.startGame(); hud.syncUi(true);
     }
 
@@ -124,23 +132,31 @@ export function startArcade(doc = document, win = window) {
       const speedMul = sim.state.ship.overchargeTimer > 0 ? 2.6 : sim.state.boss ? 0.85 : 1 + sim.state.wave * 0.08;
       updateBackdrop(backdrop, DT, speedMul, VIRTUAL_H);
       for (const ev of sim.drainEvents()) {
-        audio.playEvent(ev);
+        try { audio.playEvent(ev); } catch { /* ignore audio errors */ }
         if (ev.type === 'playerHit') career.vibrate(ev.shielded ? 22 : [35, 25, 45]);
         else if (ev.type === 'bossBoom') career.vibrate([40, 30, 50, 30, 80]);
         else if (ev.type === 'levelUp') career.vibrate([18, 25, 28]);
       }
-      if (sim.state.mode === 'playing') career.evaluate(sim.state, hud.showBadgeToast);
+      if (sim.state.mode === 'playing') {
+        try { career.evaluate(sim.state, hud.showBadgeToast); } catch { /* ignore */ }
+      }
     }
   }
 
   function loop(t) {
-    if (last === null) last = t;
-    acc += Math.min(0.1, (t - last) / 1000);
-    last = t;
-    while (acc >= DT) { stepFrame(); acc -= DT; }
-    renderWorld(ctx, sim, backdrop, sprites, canvas.width, canvas.height);
-    if (t - lastHudTick > 75) { hud.syncUi(false); lastHudTick = t; }
-    win.requestAnimationFrame(loop);
+    try {
+      if (last === null) last = t;
+      acc += Math.min(0.1, Math.max(0, (t - last) / 1000));
+      last = t;
+      while (acc >= DT) { stepFrame(); acc -= DT; }
+      renderWorld(ctx, sim, backdrop, sprites, canvas.width, canvas.height);
+      if (t - lastHudTick > 75) { hud.syncUi(false); lastHudTick = t; }
+    } catch (err) {
+      if (typeof console !== 'undefined') console.error(err);
+      acc = 0;
+    } finally {
+      win.requestAnimationFrame(loop);
+    }
   }
 
   win.requestAnimationFrame(loop);

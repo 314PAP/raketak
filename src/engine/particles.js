@@ -1,6 +1,8 @@
 // Particle, shockwave, smoke ribbon, floating text, shake & hit-stop manager.
-const MAX_PARTICLES = 560;
-const MAX_TEXTS = 36;
+const MAX_PARTICLES = 380;
+const MAX_RINGS = 32;
+const MAX_BOLTS = 28;
+const MAX_TEXTS = 32;
 
 export function createFx() {
   return {
@@ -35,22 +37,31 @@ export function resetFx(fx) {
 
 export function addShake(fx, amount, reducedMotion = false) {
   const scale = reducedMotion ? 0.25 : 1;
-  fx.shake = Math.min(26, Math.max(fx.shake, amount * scale));
+  fx.shake = Math.min(24, Math.max(fx.shake, amount * scale));
 }
 
-export function addFlash(fx, color = '#ffffff', alpha = 0.25, reducedMotion = false) {
+export function addFlash(fx, color = '#ffffff', alpha = 0.22, reducedMotion = false) {
   const scale = reducedMotion ? 0.2 : 1;
   fx.flashColor = color;
-  fx.flash = Math.min(0.65, Math.max(fx.flash, alpha * scale));
+  fx.flash = Math.min(0.38, Math.max(fx.flash, alpha * scale));
 }
 
 export function addRing(fx, x, y, r0, r1, life, color, lineWidth = 4) {
-  fx.rings.push({ x, y, r0, r1, life, maxLife: life, color, lineWidth });
+  if (fx.rings.length >= MAX_RINGS) fx.rings.shift();
+  const safeLife = Math.max(0.05, life || 0.3);
+  fx.rings.push({ x, y, r0, r1, life: safeLife, maxLife: safeLife, color, lineWidth });
+}
+
+export function addBolt(fx, x1, y1, x2, y2, life = 0.16, color = '#d0a8ff') {
+  if (fx.bolts.length >= MAX_BOLTS) fx.bolts.shift();
+  const safeLife = Math.max(0.04, life || 0.14);
+  fx.bolts.push({ x1, y1, x2, y2, life: safeLife, maxLife: safeLife, color });
 }
 
 export function addText(fx, x, y, text, color = '#ffffff', size = 18, life = 0.9) {
   if (fx.texts.length >= MAX_TEXTS) fx.texts.shift();
-  fx.texts.push({ x, y, vy: -58, text, color, size, life, maxLife: life });
+  const safeLife = Math.max(0.05, life || 0.8);
+  fx.texts.push({ x, y, vy: -58, text, color, size, life: safeLife, maxLife: safeLife });
 }
 
 export function spawnSparks(fx, rng, x, y, count, color, speed = 220, size = 2.6, life = 0.45) {
@@ -142,7 +153,7 @@ export function updateFx(fx, dt, rng) {
     fx.shakeX = 0;
     fx.shakeY = 0;
   }
-  if (fx.flash > 0.005) fx.flash = Math.max(0, fx.flash - dt * 1.45);
+  if (fx.flash > 0.005) fx.flash = Math.max(0, fx.flash - dt * 2.1);
   else fx.flash = 0;
 
   for (let i = fx.particles.length - 1; i >= 0; i--) {

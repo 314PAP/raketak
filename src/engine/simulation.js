@@ -151,7 +151,7 @@ export function createSimulation({ seed = 1337, storage = null, worldW = 540, re
     if (s.invuln > 0) s.invuln = Math.max(0, s.invuln - dt);
     if (s.shieldHitTimer > 0) s.shieldHitTimer = Math.max(0, s.shieldHitTimer - rawDt);
     if (s.muzzleFlash > 0) s.muzzleFlash = Math.max(0, s.muzzleFlash - rawDt);
-    if (!isTitle && s.hp <= 1 && rng() < dt * 10) {
+    if (!isTitle && s.hp <= 1 && fx.particles.length < 360 && rng() < dt * 10) {
       fx.particles.push({ kind: 'smoke', x: s.x + (rng() - 0.5) * 14, y: s.y + 8, vx: (rng() - 0.5) * 24, vy: 55, size: 7, life: 0.45, maxLife: 0.45, color: '#6b6f7a', drag: 1.5 });
       if (rng() < 0.35) fx.particles.push({ kind: 'spark', x: s.x + (rng() - 0.5) * 16, y: s.y + 2, vx: (rng() - 0.5) * 90, vy: 40 + rng() * 60, size: 2, life: 0.25, maxLife: 0.25, color: '#ffae44', drag: 1 });
     }

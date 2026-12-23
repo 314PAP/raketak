@@ -98,18 +98,28 @@ export function initPwa(doc = document, win = window) {
   btnUpdateDismiss?.addEventListener('click', () => updateBanner?.classList.add('hidden'));
 
   let regRef = null;
+  let updateNoteTimer = null;
+  const flashCheckMsg = (msg) => {
+    if (!btnCheckUpdate) return;
+    btnCheckUpdate.textContent = msg;
+    if (updateNoteTimer) clearTimeout(updateNoteTimer);
+    updateNoteTimer = setTimeout(() => { btnCheckUpdate.textContent = 'Aktualizace'; }, 2200);
+  };
   async function checkForUpdate(manual = false) {
-    if (!regRef) return;
+    if (!regRef && win.navigator?.serviceWorker?.getRegistration) {
+      try { regRef = await win.navigator.serviceWorker.getRegistration(); } catch { /* ignore */ }
+    }
+    if (!regRef) {
+      if (manual) flashCheckMsg('Aktualizace není dostupná');
+      return;
+    }
     try {
       await regRef.update();
-      if (regRef.waiting) {
-        showUpdateBanner(regRef.waiting);
-      } else if (manual && btnCheckUpdate) {
-        const prev = btnCheckUpdate.textContent;
-        btnCheckUpdate.textContent = 'Hra je aktuální';
-        setTimeout(() => { btnCheckUpdate.textContent = prev; }, 2200);
-      }
-    } catch { /* offline */ }
+      if (regRef.waiting) showUpdateBanner(regRef.waiting);
+      else if (manual) flashCheckMsg('Hra je aktuální');
+    } catch {
+      if (manual) flashCheckMsg('Offline režim');
+    }
   }
 
   btnCheckUpdate?.addEventListener('click', () => checkForUpdate(true));

@@ -2,6 +2,7 @@ import { createBullet, createMissile } from './entities.js';
 import { addShake, addFlash, addRing, addText, spawnExplosion, spawnTrail } from './particles.js';
 
 export function firePrimary(state, emit) {
+  if (state.bullets.length >= 160) return;
   const s = state.ship;
   const lv = s.weaponLevel;
   const type = s.weaponType || 'plasma';
@@ -128,13 +129,15 @@ export function triggerEmpNova(state, fx, rng, emit, damageTarget) {
   addText(fx, s.x, s.y - 42, 'EMP NOVA!', '#e0c6ff', 24, 1.15);
   emit('emp');
   state.enemyBullets.length = 0;
-  for (let i = state.asteroids.length - 1; i >= 0; i--) {
-    const a = state.asteroids[i];
-    if (a.y > -40 && a.y < state.worldH + 40) damageTarget('asteroid', i, 190, a.x, a.y);
+  const aHits = state.asteroids.filter((a) => a.y > -40 && a.y < state.worldH + 40).map((a) => ({ id: a.id, x: a.x, y: a.y }));
+  const eHits = state.enemies.filter((e) => e.y > -40 && e.y < state.worldH + 40).map((e) => ({ id: e.id, x: e.x, y: e.y }));
+  for (const h of aHits) {
+    const k = state.asteroids.findIndex((a) => a.id === h.id);
+    if (k >= 0) damageTarget('asteroid', k, 190, h.x, h.y);
   }
-  for (let i = state.enemies.length - 1; i >= 0; i--) {
-    const e = state.enemies[i];
-    if (e.y > -40 && e.y < state.worldH + 40) damageTarget('enemy', i, 220, e.x, e.y);
+  for (const h of eHits) {
+    const k = state.enemies.findIndex((e) => e.id === h.id);
+    if (k >= 0) damageTarget('enemy', k, 220, h.x, h.y);
   }
   if (state.boss && !state.boss.dying) damageTarget('boss', 0, 240, state.boss.x, state.boss.y);
   return true;
@@ -203,13 +206,15 @@ export function updateMissiles(state, dt, fx, rng, emit, damageTarget) {
       if (state.boss && !state.boss.dying && Math.hypot(state.boss.x - m.x, state.boss.y - m.y) <= splashR + state.boss.r) {
         damageTarget('boss', 0, m.dmg, m.x, m.y);
       }
-      for (let j = state.enemies.length - 1; j >= 0; j--) {
-        const e = state.enemies[j];
-        if (Math.hypot(e.x - m.x, e.y - m.y) <= splashR + e.r) damageTarget('enemy', j, m.dmg, e.x, e.y);
+      const eHits = state.enemies.filter((e) => Math.hypot(e.x - m.x, e.y - m.y) <= splashR + e.r).map((e) => ({ id: e.id, x: e.x, y: e.y }));
+      const aHits = state.asteroids.filter((a) => Math.hypot(a.x - m.x, a.y - m.y) <= splashR + a.r).map((a) => ({ id: a.id, x: a.x, y: a.y }));
+      for (const h of eHits) {
+        const k = state.enemies.findIndex((e) => e.id === h.id);
+        if (k >= 0) damageTarget('enemy', k, m.dmg, h.x, h.y);
       }
-      for (let j = state.asteroids.length - 1; j >= 0; j--) {
-        const a = state.asteroids[j];
-        if (Math.hypot(a.x - m.x, a.y - m.y) <= splashR + a.r) damageTarget('asteroid', j, m.dmg, a.x, a.y);
+      for (const h of aHits) {
+        const k = state.asteroids.findIndex((a) => a.id === h.id);
+        if (k >= 0) damageTarget('asteroid', k, m.dmg, h.x, h.y);
       }
       state.missiles.splice(i, 1);
     }

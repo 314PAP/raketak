@@ -64,12 +64,16 @@ export function createHudController({ doc, sim, audio, career, input }) {
   const badgeToast = el('badge-toast');
 
   let lastMode = '';
+  let lastPipsSig = '';
+  let lastWaveSig = '';
+  let badgeToastTimer = null;
 
   function showBadgeToast(badge) {
     if (!badgeToast) return;
     badgeToast.textContent = `Odznak odemčen: ${badge.title}`;
     badgeToast.classList.remove('hidden');
-    setTimeout(() => badgeToast.classList.add('hidden'), 3200);
+    if (badgeToastTimer) clearTimeout(badgeToastTimer);
+    badgeToastTimer = setTimeout(() => badgeToast.classList.add('hidden'), 3200);
   }
 
   function renderShipButtons() {
@@ -173,6 +177,9 @@ export function createHudController({ doc, sim, audio, career, input }) {
 
   function renderHpPips(sh) {
     if (!hpPips) return;
+    const sig = `${sh.hp}/${sh.maxHp}:${sh.shield}/${sh.maxShield}`;
+    if (sig === lastPipsSig) return;
+    lastPipsSig = sig;
     let html = '';
     for (let i = 0; i < sh.maxHp; i++) {
       const cls = i < sh.hp ? (sh.hp <= 1 ? 'pip hp low' : 'pip hp on') : 'pip hp';
@@ -207,7 +214,9 @@ export function createHudController({ doc, sim, audio, career, input }) {
         el('ov-bosses').textContent = `${st.bossesKilled}`;
         el('ov-combo').textContent = `×${st.maxCombo}`;
         if (lbList) {
-          lbList.innerHTML = (st.leaderboard || []).map((row, idx) =>
+          const rows = st.leaderboard || [];
+          lbList.classList.toggle('hidden', rows.length === 0);
+          lbList.innerHTML = rows.map((row, idx) =>
             `<div class="lb-row"><span>${idx + 1}. ${row.ship} · V${row.wave}</span><strong>${Number(row.score).toLocaleString('cs-CZ')}</strong></div>`
           ).join('');
         }
@@ -224,7 +233,13 @@ export function createHudController({ doc, sim, audio, career, input }) {
         hudCombo.classList.toggle('fever', st.combo >= 6);
       }
       if (comboFill) comboFill.style.width = st.combo > 1 ? `${Math.max(0, Math.round((st.comboTimer / COMBO_DURATION) * 100))}%` : '0%';
-      if (hudWave) hudWave.innerHTML = `V${st.wave}<span class="wave-sector"> · ${SECTORS[st.sectorIdx].name}</span>`;
+      if (hudWave) {
+        const wSig = `${st.wave}:${st.sectorIdx}`;
+        if (wSig !== lastWaveSig) {
+          lastWaveSig = wSig;
+          hudWave.innerHTML = `V${st.wave}<span class="wave-sector"> · ${SECTORS[st.sectorIdx].name}</span>`;
+        }
+      }
       if (waveFill) waveFill.style.width = `${Math.round((st.boss ? 1 : (st.waveProgress || 0)) * 100)}%`;
       if (hudBest) hudBest.textContent = `Rekord ${st.best.toLocaleString('cs-CZ')}`;
       if (hudHp) hudHp.textContent = `${sh.hp}/${sh.maxHp} · Š${sh.shield}`;
@@ -236,7 +251,11 @@ export function createHudController({ doc, sim, audio, career, input }) {
       }
       if (xpFill) xpFill.style.width = `${Math.min(100, Math.round((st.xp / Math.max(1, st.xpNext)) * 100))}%`;
       if (xpLabel) xpLabel.textContent = `LV ${st.playerLevel}`;
-      if (odFill) odFill.style.width = sh.overchargeTimer > 0 ? `${Math.round((sh.overchargeTimer / 6.2) * 100)}%` : `${Math.round(st.overdrive || 0)}%`;
+      if (odFill) {
+        const odMax = 6.2 + (sh.odDurBonus || 0);
+        const odPct = sh.overchargeTimer > 0 ? Math.min(100, Math.round((sh.overchargeTimer / odMax) * 100)) : Math.round(st.overdrive || 0);
+        odFill.style.width = `${odPct}%`;
+      }
       if (challengeLine) {
         const showCh = Boolean(st.challenge && !st.boss);
         challengeLine.textContent = showCh

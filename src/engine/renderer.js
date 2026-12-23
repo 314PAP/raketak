@@ -83,7 +83,7 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
   const smokeSpr = sprites.getSmoke(64);
   for (const p of fx.particles) {
     if (p.kind !== 'smoke') continue;
-    const alpha = Math.max(0, (p.life / p.maxLife) * 0.48);
+    const alpha = Math.max(0, (p.life / Math.max(0.001, p.maxLife)) * 0.48);
     ctx.globalAlpha = alpha;
     if (smokeSpr) {
       ctx.drawImage(smokeSpr, p.x - p.size, p.y - p.size, p.size * 2, p.size * 2);
@@ -96,7 +96,7 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
 
   // Layer 7: Dash ghost afterimages + Player ship
   for (const gh of state.ghosts || []) {
-    const ga = Math.max(0, (gh.life / gh.maxLife) * 0.5);
+    const ga = Math.max(0, (gh.life / Math.max(0.001, gh.maxLife)) * 0.5);
     ctx.save();
     ctx.translate(gh.x, gh.y);
     ctx.globalAlpha = ga;
@@ -119,8 +119,8 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
 
   // Layer 9: Expanding shockwave rings
   for (const r of fx.rings) {
-    const t = 1 - r.life / r.maxLife;
-    const rad = r.r0 + (r.r1 - r.r0) * (1 - Math.pow(1 - t, 3));
+    const t = Math.max(0, Math.min(1, 1 - r.life / Math.max(0.001, r.maxLife)));
+    const rad = Math.max(0, r.r0 + (r.r1 - r.r0) * (1 - Math.pow(1 - t, 3)));
     ctx.save();
     ctx.globalAlpha = Math.max(0, (1 - t) * 0.9);
     ctx.globalCompositeOperation = 'lighter';
@@ -134,7 +134,7 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
 
   // Layer 10: Shards, sparks & additive rocket trails
   for (const p of fx.particles) {
-    const alpha = Math.max(0, p.life / p.maxLife);
+    const alpha = Math.max(0, p.life / Math.max(0.001, p.maxLife));
     if (p.kind === 'shard') {
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -164,7 +164,7 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
 
   // Layer 10b: Ion chain-lightning arcs with glowing joint nodes
   for (const bl of fx.bolts || []) {
-    const a = Math.max(0, bl.life / bl.maxLife);
+    const a = Math.max(0, bl.life / Math.max(0.001, bl.maxLife));
     const midX = (bl.x1 + bl.x2) / 2 + (Math.sin(bl.x1 + state.time * 90) * 14);
     const midY = (bl.y1 + bl.y2) / 2 + (Math.cos(bl.y2 + state.time * 90) * 14);
     ctx.save();
@@ -182,7 +182,7 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
 
   // Layer 11: Floating combat score popups
   for (const ft of fx.texts) {
-    const alpha = Math.min(1, (ft.life / ft.maxLife) * 1.6);
+    const alpha = Math.min(1, (ft.life / Math.max(0.001, ft.maxLife)) * 1.6);
     ctx.save();
     ctx.globalAlpha = Math.max(0, alpha);
     ctx.font = `700 ${ft.size}px system-ui, sans-serif`;

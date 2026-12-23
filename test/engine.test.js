@@ -258,3 +258,68 @@ test('new upgrades dashnova, salvo, overdrive, regen, vampir apply cleanly', () 
   assert.equal(sim.state.enemyBullets.length, 0);
   assert.equal(sim.state.missiles.length, 3);
 });
+
+test('chaos stress: volatile chains, piercing laser, ion lightning, missiles, EMP, and boss do not freeze or overflow', () => {
+  const sim = createSimulation({ seed: 42, worldW: 400 });
+  const bd = createBackdrop(400, 720, 42);
+  const sp = createSpriteBank();
+  sim.startGame();
+  const s = sim.state.ship;
+  s.weaponLevel = 5;
+  s.overchargeTimer = 8;
+  s.missiles = 18;
+  s.emp = 6;
+  s.invuln = 5;
+  sim.state.wave = 10;
+  sim.state.boss = createBoss(2, 400);
+  sim.state.boss.entering = false;
+  sim.state.boss.y = 174;
+  sim.state.boss.hp = 120;
+
+  for (let i = 0; i < 15; i++) {
+    sim.state.asteroids.push({
+      id: 9000 + i, kind: 'volatile', x: 100 + (i % 5) * 45, y: 150 + Math.floor(i / 5) * 40,
+      vx: 0, vy: 20, r: 22, hp: 5, maxHp: 30, rot: 0, vrot: 1, pts: [], craters: [], flash: 0, score: 85, canSplit: true,
+    });
+    sim.state.enemies.push({
+      id: 9500 + i, kind: i % 3 === 0 ? 'mine' : 'drone', x: 90 + (i % 5) * 50, y: 140 + Math.floor(i / 5) * 45,
+      vx: 40, vy: 30, r: 18, hp: 8, maxHp: 20, targetY: 200, fireTimer: 0.1, age: 0, leaveAt: 10, phase: i, rot: 0, pulse: 0, flash: 0, score: 150,
+    });
+  }
+
+  for (let tick = 0; tick < 300; tick++) {
+    if (tick % 40 === 0) sim.setWeaponType(tick % 80 === 0 ? 'laser' : 'ion');
+    if (tick === 20) sim.state.ship.emp = 6;
+    sim.step(DT, { dx: Math.sin(tick * 0.2), dy: 0, fire: true, missile: tick % 35 === 0, emp: tick === 25 });
+    if (sim.state.mode === 'levelup' && sim.state.pendingUpgrades) {
+      sim.chooseUpgrade(sim.state.pendingUpgrades[0].id);
+    }
+    if (tick % 10 === 0) {
+      assert.doesNotThrow(() => renderWorld(stubCtx(), sim, bd, sp, 412, 915));
+    }
+    assert.ok(sim.fx.particles.length <= 380);
+    assert.ok(sim.fx.rings.length <= 32);
+    assert.ok(sim.fx.bolts.length <= 28);
+    assert.ok(sim.fx.texts.length <= 32);
+    assert.ok(Number.isFinite(sim.state.ship.x) && Number.isFinite(sim.state.ship.y));
+    assert.ok(Number.isFinite(sim.state.score));
+  }
+});
+
+test('CSS hover rules keep primary/install/update CTA buttons legible and clearKeys resets stuck input', () => {
+  const css = readFileSync('styles.css', 'utf8');
+  const genericHoverIdx = css.indexOf('button:hover');
+  const primaryHoverIdx = css.indexOf('.primary-btn:hover');
+  const updateHoverIdx = css.indexOf('.pwa-update-btn:hover');
+  assert.ok(genericHoverIdx >= 0 && primaryHoverIdx > genericHoverIdx);
+  assert.ok(updateHoverIdx > genericHoverIdx);
+  assert.ok(!css.slice(genericHoverIdx, css.indexOf('}', genericHoverIdx)).includes('background:'));
+
+  const inp = createArcadeInput();
+  inp.handleKeyDown({ key: 'ArrowLeft' }, 'playing');
+  assert.equal(inp.read().dx, -1);
+  inp.clearKeys();
+  assert.equal(inp.read().dx, 0);
+});
+
+

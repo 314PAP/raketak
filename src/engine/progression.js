@@ -1,5 +1,5 @@
 import { CHALLENGE_DEFS, SHIPS, STORAGE_KEY, clamp } from './constants.js';
-import { addRing, addText, spawnSparks, addFlash, addShake } from './particles.js';
+import { addRing, addBolt, addText, spawnSparks, addFlash, addShake } from './particles.js';
 
 export function loadSavedData(storage) {
   const def = { best: 0, bestWave: 1, totalKills: 0, shipId: 'valkyra', difficulty: 'arcade', leaderboard: [] };
@@ -135,7 +135,7 @@ export function checkNearMisses(state, fx, rng, emit, awardScore, grantXp, onNea
   }
   // Update ship ghost trails during dash or Overdrive Fever
   if (!state.ghosts) state.ghosts = [];
-  if (s.dashTimer > 0 || (s.overchargeTimer > 0 && Math.abs(s.bank) > 0.28 && Math.floor(state.time * 30) % 2 === 0)) {
+  if (state.ghosts.length < 18 && (s.dashTimer > 0 || (s.overchargeTimer > 0 && Math.abs(s.bank) > 0.28 && Math.floor(state.time * 30) % 2 === 0))) {
     state.ghosts.push({ x: s.x, y: s.y, bank: s.bank, color: s.overchargeTimer > 0 ? '#ffe57a' : s.accent, life: 0.24, maxLife: 0.24 });
   }
   for (let i = state.ghosts.length - 1; i >= 0; i--) {
@@ -152,7 +152,7 @@ function rewardNearMiss(state, fx, rng, emit, awardScore, grantXp, onNearMiss, x
   chargeOverdrive(state, 10, fx, emit);
   s.dashCooldown = Math.max(0, s.dashCooldown - 0.3);
   spawnSparks(fx, rng, x, y, 5, '#ffe57a', 140, 2.2, 0.28);
-  fx.bolts.push({ x1: x, y1: y, x2: s.x, y2: s.y, life: 0.14, maxLife: 0.14, color: '#ffe57a' });
+  addBolt(fx, x, y, s.x, s.y, 0.14, '#ffe57a');
   addText(fx, s.x, s.y - 32, 'TĚSNĚ!', '#ffe57a', 15, 0.65);
   emit('nearMiss');
   if (onNearMiss) onNearMiss();
