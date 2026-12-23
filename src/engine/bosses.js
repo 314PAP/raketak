@@ -1,5 +1,5 @@
 import { BOSS_ARCHETYPES, clamp } from './constants.js';
-import { createEnemyBullet, createMine, createDrone } from './entities.js';
+import { createEnemyBullet, createMine, createDrone, createPickup } from './entities.js';
 import { spawnExplosion, addShake, addFlash, addRing, addText, spawnSmoke } from './particles.js';
 
 export function createBoss(tier, worldW) {
@@ -33,8 +33,10 @@ export function createBoss(tier, worldW) {
     patternIdx: 0,
     rot: 0,
     flash: 0,
+    shieldTimer: 0,
+    chargeGlow: 0,
     beam: null,
-    score: 2400 + tier * 1050,
+    score: 2600 + tier * 1150,
   };
 }
 
@@ -71,10 +73,20 @@ export function damageBoss(boss, dmg, state, fx, emit, onBossDefeated) {
   const newPhase = ratio <= 0.33 ? 3 : ratio <= 0.66 ? 2 : 1;
   if (newPhase > boss.phase) {
     boss.phase = newPhase;
-    boss.attackTimer = 0.9;
-    addRing(fx, boss.x, boss.y, 20, 175, 0.55, boss.accent, 6);
-    addShake(fx, 11, state.reducedMotion);
-    addText(fx, boss.x, boss.y - 46, `FÁZE ${newPhase}!`, boss.accent, 22, 1.15);
+    boss.attackTimer = 1.05;
+    boss.shieldTimer = 1.45;
+    addRing(fx, boss.x, boss.y, 18, 185, 0.55, boss.accent, 6);
+    addRing(fx, boss.x, boss.y, 32, 240, 0.7, '#ffffff', 3);
+    addFlash(fx, boss.accent, 0.24, state.reducedMotion);
+    addShake(fx, 12, state.reducedMotion);
+    addText(fx, boss.x, boss.y - 46, `FÁZE ${newPhase}!`, boss.accent, 22, 1.2);
+    if (state.pickups.length < 16) {
+      state.pickups.push(createPickup(boss.x + (newPhase === 2 ? -30 : 30), boss.y + 30, newPhase === 2 ? 'missile' : 'shield'));
+    }
+    for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
+      const b = state.enemyBullets[i];
+      if (Math.hypot(b.x - boss.x, b.y - boss.y) < 190) state.enemyBullets.splice(i, 1);
+    }
     emit('warning');
   }
   if (boss.hp <= 0) {
@@ -99,6 +111,10 @@ export function updateBoss(boss, dt, state, fx, rng, emit, onRemoved) {
   boss.age += dt;
   boss.rot += dt * (0.48 + boss.phase * 0.25);
   if (boss.flash > 0) boss.flash = Math.max(0, boss.flash - dt);
+  if (boss.shieldTimer > 0) boss.shieldTimer = Math.max(0, boss.shieldTimer - dt);
+  boss.chargeGlow = boss.attackTimer <= 0.42
+    ? clamp((0.42 - boss.attackTimer) / 0.42, 0, 1)
+    : Math.max(0, (boss.chargeGlow || 0) - dt * 4);
 
   if (boss.dying) {
     boss.deathTimer -= dt;
@@ -143,14 +159,26 @@ export function updateBoss(boss, dt, state, fx, rng, emit, onRemoved) {
 
   if (boss.beam) {
     boss.beam.timer -= dt;
-    boss.beam.x = boss.x;
-    if (boss.beam.state === 'charge' && boss.beam.timer <= 0) {
-      boss.beam.state = 'fire';
-      boss.beam.timer = 0.85 + boss.phase * 0.18;
-      addShake(fx, 10, state.reducedMotion);
-      emit('explode', { size: 1.4 });
-    } else if (boss.beam.state === 'fire' && boss.beam.timer <= 0) {
-      boss.beam = null;
+    if (boss.beam.state === 'charge') {
+      boss.beam.x = boss.x;
+      if (boss.beam.timer <= 0) {
+        boss.beam.state = 'fire';
+        boss.beam.timer = 0.95 + boss.phase * 0.22;
+        boss.beam.vx = boss.phase >= 2 ? (boss.patternIdx % 2 === 0 ? 1 : -1) * (58 + boss.phase * 18) : 0;
+        addShake(fx, 11, state.reducedMotion);
+        emit('explode', { size: 1.45 });
+      }
+    } else if (boss.beam.state === 'fire') {
+      if (boss.beam.vx) {
+        boss.beam.x += boss.beam.vx * dt;
+        if (boss.beam.x < 48 || boss.beam.x > state.worldW - 48) {
+          boss.beam.vx *= -1;
+          boss.beam.x = clamp(boss.beam.x, 48, state.worldW - 48);
+        }
+      } else {
+        boss.beam.x = boss.x;
+      }
+      if (boss.beam.timer <= 0) boss.beam = null;
     }
   }
 

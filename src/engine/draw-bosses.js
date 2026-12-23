@@ -4,17 +4,22 @@ export function drawBoss(ctx, boss, worldH, time, sprites, playerShip = null) {
   if (boss.entering) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const wg = ctx.createLinearGradient(boss.x - 58, 0, boss.x + 58, 0);
+    const wg = ctx.createLinearGradient(boss.x - 68, 0, boss.x + 68, 0);
     wg.addColorStop(0, 'rgba(255,255,255,0)');
     wg.addColorStop(0.5, boss.accent);
     wg.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.globalAlpha = 0.28 + Math.sin(time * 24) * 0.12;
+    ctx.globalAlpha = 0.34 + Math.sin(time * 24) * 0.14;
     ctx.fillStyle = wg;
-    ctx.fillRect(boss.x - 58, 0, 116, Math.max(160, boss.y + 80));
+    ctx.fillRect(boss.x - 68, 0, 136, Math.max(190, boss.y + 92));
     ctx.strokeStyle = boss.accent;
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.arc(boss.x, boss.y, boss.r + 18 + Math.sin(time * 18) * 8, 0, Math.PI * 2);
+    ctx.ellipse(boss.x, Math.max(54, boss.y - 24), boss.w * 0.68, 22 + Math.sin(time * 16) * 5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(boss.x, boss.y, boss.r + 20 + Math.sin(time * 18) * 7, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -55,24 +60,34 @@ export function drawBoss(ctx, boss, worldH, time, sprites, playerShip = null) {
       ctx.fillStyle = grad;
       ctx.fillRect(bm.x - w, boss.y + 24, w * 2, worldH - boss.y);
       ctx.globalCompositeOperation = 'source-over';
-      sprites.drawGlow(ctx, bm.x, boss.y + 30, w * 1.35, '#ffffff', 0.95);
+      sprites.drawGlow(ctx, bm.x, boss.y + 30, w * 1.45, '#ffffff', 0.95);
+      sprites.drawGlow(ctx, bm.x, worldH - 22, w * 1.15, boss.accent, 0.72);
     }
     ctx.restore();
   }
 
   ctx.save();
   ctx.translate(boss.x, boss.y);
-  sprites.drawGlow(ctx, 0, 0, boss.r * 2.2, boss.color, boss.phase >= 3 ? 0.62 : 0.38);
+  sprites.drawGlow(ctx, 0, 0, boss.r * 2.35, boss.color, boss.phase >= 3 ? 0.68 : 0.42);
 
-  // Orbiting phase shield satellites for Phase 2+ bosses
+  // Rotating holographic tactical halo & orbiting satellites for Phase 2+
   if (boss.phase >= 2) {
+    ctx.save();
+    ctx.rotate(-boss.rot * 0.85);
+    ctx.strokeStyle = boss.phase >= 3 ? 'rgba(255, 110, 140, 0.55)' : 'rgba(130, 220, 255, 0.36)';
+    ctx.lineWidth = boss.phase >= 3 ? 2.4 : 1.6;
+    ctx.setLineDash([12, 9]);
+    ctx.beginPath(); ctx.arc(0, 0, boss.r + 28, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
     const nSat = boss.phase >= 3 ? 4 : 2;
-    const orbitR = boss.r + 22;
+    const orbitR = boss.r + 24;
     for (let i = 0; i < nSat; i++) {
-      const a = boss.rot * 1.15 + (i / nSat) * Math.PI * 2;
+      const a = boss.rot * 1.2 + (i / nSat) * Math.PI * 2;
       const sx = Math.cos(a) * orbitR;
       const sy = Math.sin(a) * orbitR * 0.56;
-      sprites.drawGlow(ctx, sx, sy, 14, boss.accent, 0.72);
+      sprites.drawGlow(ctx, sx, sy, 15, boss.accent, 0.76);
       ctx.fillStyle = '#0e1628'; ctx.strokeStyle = boss.accent; ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.arc(sx, sy, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(sx, sy, 2.2, 0, Math.PI * 2); ctx.fill();
@@ -111,17 +126,49 @@ export function drawBoss(ctx, boss, worldH, time, sprites, playerShip = null) {
     }
   }
 
-  // Phase 2 & 3 glowing hull breaches & heat cracks
+  // Charge telegraph flare before special barrage
+  if ((boss.chargeGlow || 0) > 0.08) {
+    const cg = boss.chargeGlow;
+    sprites.drawGlow(ctx, 0, 14, 24 + cg * 20, '#ffffff', cg * 0.58);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = boss.accent;
+    ctx.globalAlpha = cg * 0.8;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 8, (1 - cg * 0.55) * 44 + 12, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  // Phase 2 & 3 glowing hull breaches, overload lightning arcs & heat cracks
   if (boss.phase >= 2) {
     const glow = 0.55 + Math.sin(time * 18) * 0.35;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     ctx.strokeStyle = `rgba(255, 130, 50, ${glow})`; ctx.lineWidth = 2.4;
     ctx.beginPath();
     ctx.moveTo(-26, -14); ctx.lineTo(-10, -2); ctx.lineTo(-22, 16);
-    if (boss.phase >= 3) { ctx.moveTo(28, -16); ctx.lineTo(12, 4); ctx.lineTo(26, 20); }
+    if (boss.phase >= 3) {
+      ctx.moveTo(28, -16); ctx.lineTo(12, 4); ctx.lineTo(26, 20);
+      const jx = Math.sin(time * 38) * 18;
+      ctx.moveTo(-48, -10); ctx.lineTo(jx, -34); ctx.lineTo(48, -10);
+    }
     ctx.stroke(); ctx.restore();
     sprites.drawGlow(ctx, -18, 2, 16, '#ff6830', glow * 0.7);
-    if (boss.phase >= 3) sprites.drawGlow(ctx, 20, 4, 18, '#ff3850', glow * 0.85);
+    if (boss.phase >= 3) sprites.drawGlow(ctx, 20, 4, 20, '#ff3850', glow * 0.88);
+  }
+
+  // Holographic Phase Barrier ripple during phase shift
+  if ((boss.shieldTimer || 0) > 0) {
+    const sa = Math.min(1, boss.shieldTimer * 0.9);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = sa * 0.75;
+    ctx.strokeStyle = boss.accent;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(0, 0, boss.w * 0.58, boss.h * 0.66, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = boss.accent;
+    ctx.globalAlpha = sa * 0.14;
+    ctx.fill();
+    ctx.restore();
   }
   ctx.restore();
 }

@@ -1,8 +1,18 @@
 import { SECTORS, DIFFICULTIES } from './constants.js';
-import { createAsteroid, createDrone, createMine, createGunship, createInterceptor } from './entities.js';
+import { createAsteroid, createDrone, createMine, createGunship, createInterceptor, createPickup } from './entities.js';
 import { createBoss } from './bosses.js';
 
 export const WAVE_DURATION = 24; // seconds before boss arrives each wave
+
+export function pickWaveEvent(wave) {
+  if (wave < 2) return 'standard';
+  const m = wave % 5;
+  if (m === 2) return 'convoy';
+  if (m === 3) return 'meteorstorm';
+  if (m === 4) return 'ionstorm';
+  if (m === 0) return 'elitesquad';
+  return 'standard';
+}
 
 export function createWaveDirector() {
   return {
@@ -33,9 +43,10 @@ export function sectorIndexForWave(wave) {
 export function updateWaveDirector(wd, dt, state, rng, fx, emit, addBanner) {
   wd.timer += dt;
   const enemyMul = (DIFFICULTIES[state.difficulty] || DIFFICULTIES.arcade).enemyMul;
-  const pushEnemy = (e, w) => {
+  const ev = state.waveEvent || 'standard';
+  const pushEnemy = (e, w, forceElite = false) => {
     e.hp = Math.max(1, Math.round(e.hp * enemyMul));
-    if (w >= 5 && rng() < 0.18) { e.elite = true; e.hp = Math.round(e.hp * 1.45); e.score = Math.round(e.score * 1.6); }
+    if (forceElite || (w >= 5 && rng() < 0.18)) { e.elite = true; e.hp = Math.round(e.hp * 1.45); e.score = Math.round(e.score * 1.6); }
     e.maxHp = e.hp;
     state.enemies.push(e);
   };
@@ -78,28 +89,40 @@ export function updateWaveDirector(wd, dt, state, rng, fx, emit, addBanner) {
     }
   }
 
-  const astRate = (0.95 + w * 0.22) * widthFactor;
+  const astMul = ev === 'meteorstorm' ? 1.55 : ev === 'convoy' ? 1.18 : 1.0;
+  const astRate = (0.95 + w * 0.22) * widthFactor * astMul;
   wd.asteroidAcc += dt * astRate;
-  while (wd.asteroidAcc >= 1) {
+  while (wd.asteroidAcc >= 1 && state.asteroids.length < 34) {
     wd.asteroidAcc -= 1;
     const r = 15 + rng() * (22 + Math.min(10, w * 1.4));
     const x = r + rng() * (state.worldW - 2 * r);
     const kRoll = rng();
-    const kind = kRoll < 0.17 ? 'ore' : (kRoll < 0.29 && w >= 1) ? 'volatile' : 'rock';
-    const vy = (108 + w * 16) * (0.8 + rng() * 0.48);
-    const vx = (rng() - 0.5) * (24 + w * 5);
+    const kind = ev === 'convoy'
+      ? (kRoll < 0.52 ? 'ore' : kRoll < 0.65 ? 'volatile' : 'rock')
+      : ev === 'meteorstorm'
+        ? (kRoll < 0.34 ? 'volatile' : kRoll < 0.48 ? 'ore' : 'rock')
+        : (kRoll < 0.17 ? 'ore' : (kRoll < 0.29 && w >= 1) ? 'volatile' : 'rock');
+    const speedBoost = ev === 'meteorstorm' ? 1.32 : 1.0;
+    const vy = (108 + w * 16) * (0.8 + rng() * 0.48) * speedBoost;
+    const vx = ev === 'meteorstorm'
+      ? (rng() < 0.5 ? -1 : 1) * (58 + w * 7)
+      : (rng() - 0.5) * (24 + w * 5);
     state.asteroids.push(createAsteroid(rng, x, -r - 12, r, vy, kind, vx));
   }
 
   if (wd.waveTimer > 2.2) {
-    const enemyRate = (0.3 + w * 0.11) * Math.min(1.45, widthFactor);
+    const enemyRate = (0.3 + w * 0.11) * Math.min(1.45, widthFactor) * (ev === 'elitesquad' ? 1.25 : ev === 'meteorstorm' ? 0.65 : 1.0);
     wd.enemyAcc += dt * enemyRate;
     if (wd.enemyAcc >= 1 && state.enemies.length < 8 + w) {
       wd.enemyAcc -= 1;
       const roll = rng();
       const pad = 44;
       const x = pad + rng() * (state.worldW - pad * 2);
-      if (roll < 0.36) pushEnemy(createDrone(rng, x, -32, w), w);
+      if (ev === 'ionstorm') {
+        pushEnemy(roll < 0.5 ? createInterceptor(rng, x, -38, w) : createMine(rng, x, -28, w), w);
+      } else if (ev === 'elitesquad') {
+        pushEnemy(roll < 0.55 ? createDrone(rng, x, -32, w) : createInterceptor(rng, x, -38, w), w, true);
+      } else if (roll < 0.36) pushEnemy(createDrone(rng, x, -32, w), w);
       else if (roll < 0.63) pushEnemy(createMine(rng, x, -28, w), w);
       else if (roll < 0.84 && w >= 2) pushEnemy(createInterceptor(rng, x, -38, w), w);
       else pushEnemy(createGunship(rng, x, -48, w), w);
@@ -108,7 +131,29 @@ export function updateWaveDirector(wd, dt, state, rng, fx, emit, addBanner) {
 
   wd.eventTimer -= dt;
   if (wd.eventTimer <= 0 && state.bossWarning <= 0) {
-    wd.eventTimer = Math.max(5.2, 8.8 - w * 0.35);
+    wd.eventTimer = Math.max(4.8, 8.6 - w * 0.35);
+    if (ev === 'convoy') {
+      const dir = rng() < 0.5 ? 1 : -1;
+      const startX = dir > 0 ? 75 : state.worldW - 75;
+      for (let i = 0; i < 4; i++) {
+        state.asteroids.push(createAsteroid(rng, startX + dir * i * 28, -32 - i * 38, 22, 130 + w * 10, 'ore', dir * 24));
+      }
+      if (state.pickups.length < 16) state.pickups.push(createPickup(state.worldW / 2, -26, rng() < 0.5 ? 'overcharge' : 'weapon'));
+      return;
+    }
+    if (ev === 'ionstorm' && state.pickups.length < 16) {
+      state.pickups.push(createPickup(60 + rng() * (state.worldW - 120), -26, rng() < 0.55 ? 'emp' : 'overcharge'));
+    }
+    if (ev === 'elitesquad') {
+      const cx = state.worldW / 2;
+      for (let i = -2; i <= 2; i++) {
+        const d = createDrone(rng, cx + i * 54, -36 - Math.abs(i) * 28, w);
+        d.targetY = 115 + Math.abs(i) * 26;
+        pushEnemy(d, w, true);
+      }
+      if (state.pickups.length < 16) state.pickups.push(createPickup(cx, -40, 'missile'));
+      return;
+    }
     const fRoll = rng();
     if (fRoll < 0.35) {
       const cx = 110 + rng() * Math.max(60, state.worldW - 220);
@@ -126,16 +171,13 @@ export function updateWaveDirector(wd, dt, state, rng, fx, emit, addBanner) {
         state.asteroids.push(createAsteroid(rng, x, -36 - i * 24, 24 + rng() * 10, 125 + w * 14, i === 1 ? 'volatile' : 'ore', (i - 1) * 18));
       }
     } else if (fRoll < 0.82 && w >= 3) {
-      for (const side of [-1, 1]) {
-        pushEnemy(createInterceptor(rng, state.worldW / 2 + side * (state.worldW * 0.32), -36, w), w);
-      }
+      for (const side of [-1, 1]) pushEnemy(createInterceptor(rng, state.worldW / 2 + side * (state.worldW * 0.32), -36, w), w);
     } else {
       const gap = 1 + Math.floor(rng() * 4);
       const cols = Math.max(5, Math.floor(state.worldW / 95));
       for (let i = 0; i < cols; i++) {
         if (i === gap || i === gap + 1) continue;
-        const x = ((i + 0.5) / cols) * state.worldW;
-        pushEnemy(createMine(rng, x, -26 - (i % 2) * 18, w), w);
+        pushEnemy(createMine(rng, ((i + 0.5) / cols) * state.worldW, -26 - (i % 2) * 18, w), w);
       }
     }
   }

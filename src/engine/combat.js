@@ -3,7 +3,7 @@ import { addShake, addFlash, addRing, addBolt, addText, spawnSparks, spawnExplos
 import { createAsteroid, createGem, createPickup, choosePickupType, hitCircle } from './entities.js';
 import { damageBoss } from './bosses.js';
 import { sectorIndexForWave } from './waves.js';
-import { recordRun, advanceChallenge, chargeOverdrive } from './progression.js';
+import { recordRun, advanceChallenge, chargeOverdrive, applyUpgrade as applyShipUpgrade, captureCheckpoint } from './progression.js';
 
 export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bumpCombo, persist, wd }) {
   let blastDepth = 0;
@@ -27,30 +27,7 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
     }
   }
 
-  function applyUpgrade(id) {
-    const s = state.ship;
-    if (!s) return;
-    if (id === 'dmg') s.dmgMul = +(s.dmgMul + 0.22).toFixed(2);
-    else if (id === 'rate') s.fireRateMul = +(s.fireRateMul * 1.18).toFixed(2);
-    else if (id === 'wlevel') s.weaponLevel = Math.min(MAX_WEAPON_LEVEL, s.weaponLevel + 1);
-    else if (id === 'shield') { s.maxShield++; s.shield = s.maxShield; }
-    else if (id === 'repair') { s.maxHp++; s.hp = Math.min(s.maxHp, s.hp + 2); }
-    else if (id === 'missiles') { s.missiles = Math.min(18, s.missiles + 4); s.missileDmgMul += 0.25; }
-    else if (id === 'emp') { s.emp = Math.min(6, s.emp + 1); s.empRank++; }
-    else if (id === 'magnet') s.magnetR = Math.round(s.magnetR * 1.45);
-    else if (id === 'pods') s.podLevel = (s.podLevel || 0) + 1;
-    else if (id === 'crit') s.critChance = Math.min(0.65, (s.critChance || 0.14) + 0.12);
-    else if (id === 'overdrive') { s.odGainMul = +((s.odGainMul || 1) + 0.35).toFixed(2); s.odDurBonus = (s.odDurBonus || 0) + 2; }
-    else if (id === 'dashnova') s.dashNova = (s.dashNova || 0) + 1;
-    else if (id === 'regen') { s.shieldRegenMul = +((s.shieldRegenMul || 1) + 0.45).toFixed(2); s.shield = Math.max(s.shield, s.maxShield); }
-    else if (id === 'vampir') s.xpMul = +((s.xpMul || 1) + 0.25).toFixed(2);
-    else if (id === 'salvo') { s.missileSalvoBonus = (s.missileSalvoBonus || 0) + 1; s.missileCdMul = +((s.missileCdMul || 1) * 0.78).toFixed(2); }
-    state.pendingUpgrades = null;
-    if (state.mode === 'levelup') state.mode = 'playing';
-    addRing(fx, s.x, s.y, 12, 110, 0.45, '#ffe57a', 5);
-    addText(fx, s.x, s.y - 42, 'VYLEPŠENO!', '#ffe57a', 20, 1.0);
-    emit('pickup');
-  }
+  const applyUpgrade = (id) => applyShipUpgrade(state, fx, emit, id);
   const vampirHeal = () => { if (state.ship && (state.ship.xpMul || 1) > 1 && state.kills % 20 === 0 && state.ship.shield < state.ship.maxShield) { state.ship.shield++; addText(fx, state.ship.x, state.ship.y - 34, '+1 ŠTÍT', '#a8ff78', 15, 0.8); } };
 
   function onBossDefeated(boss) {
@@ -70,6 +47,10 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
     state.bestWave = Math.max(state.bestWave, state.wave);
     state.sectorIdx = sectorIndexForWave(state.wave);
     wd.waveTimer = 0;
+    if (state.mode !== 'title' && state.mode !== 'gameover') {
+      state.checkpoint = captureCheckpoint(state, wd.bossTier);
+      addText(fx, state.worldW / 2, boss.y + 42, `ZÁCHYTNÝ BOD ULOŽEN · V${state.wave}`, '#ffe57a', 17, 1.35);
+    }
     persist();
   }
 

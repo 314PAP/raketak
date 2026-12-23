@@ -235,13 +235,21 @@ export const PICKUP_TYPES = {
   overcharge: { code: 'O', label: 'Přetížení', color: '#fff27a', bg: '#474009' },
 };
 
+export const WAVE_EVENTS = {
+  standard: { id: 'standard', label: '', color: '#78c8ff' },
+  convoy: { id: 'convoy', label: 'Zlatý konvoj', color: '#ffd452', banner: 'SPECIÁLNÍ VLNA · ZLATÝ KONVOJ' },
+  meteorstorm: { id: 'meteorstorm', label: 'Bouře meteorů', color: '#ff7e47', banner: 'SPECIÁLNÍ VLNA · BOUŘE METEORŮ' },
+  ionstorm: { id: 'ionstorm', label: 'Iontová bouře', color: '#c48eff', banner: 'SPECIÁLNÍ VLNA · IONTOVÁ BOUŘE' },
+  elitesquad: { id: 'elitesquad', label: 'Elitní letka', color: '#ff5c8a', banner: 'SPECIÁLNÍ VLNA · ELITNÍ LETKA' },
+};
+
 export const BOSS_ARCHETYPES = [
-  { id: 'crusher', name: 'Železný Drtič', color: '#ff9640', accent: '#ffd36b', baseHp: 680 },
-  { id: 'valkyra', name: 'Rudá Valkýra', color: '#ff4e6a', accent: '#ffb2c0', baseHp: 880 },
-  { id: 'void', name: 'Královna Prázdnoty', color: '#a878ff', accent: '#62f5e6', baseHp: 1120 },
-  { id: 'solar', name: 'Solární Titán', color: '#ffb830', accent: '#fff299', baseHp: 1380 },
-  { id: 'cryo', name: 'Mrazivý Leviatan', color: '#58c8ff', accent: '#e0f8ff', baseHp: 1680 },
-  { id: 'omega', name: 'Omega Jádro', color: '#ff4e88', accent: '#ffe07a', baseHp: 2050 },
-  { id: 'hydra', name: 'Kvantová Hydra', color: '#4ef09c', accent: '#a8ffda', baseHp: 2420 },
-  { id: 'singularity', name: 'Pán Singularity', color: '#ffce48', accent: '#c478ff', baseHp: 2950 },
+  { id: 'crusher', name: 'Železný Drtič', color: '#ff9640', accent: '#ffd36b', baseHp: 980 },
+  { id: 'valkyra', name: 'Rudá Valkýra', color: '#ff4e6a', accent: '#ffb2c0', baseHp: 1280 },
+  { id: 'void', name: 'Královna Prázdnoty', color: '#a878ff', accent: '#62f5e6', baseHp: 1620 },
+  { id: 'solar', name: 'Solární Titán', color: '#ffb830', accent: '#fff299', baseHp: 1980 },
+  { id: 'cryo', name: 'Mrazivý Leviatan', color: '#58c8ff', accent: '#e0f8ff', baseHp: 2420 },
+  { id: 'omega', name: 'Omega Jádro', color: '#ff4e88', accent: '#ffe07a', baseHp: 2940 },
+  { id: 'hydra', name: 'Kvantová Hydra', color: '#4ef09c', accent: '#a8ffda', baseHp: 3480 },
+  { id: 'singularity', name: 'Pán Singularity', color: '#ffce48', accent: '#c478ff', baseHp: 4200 },
 ];

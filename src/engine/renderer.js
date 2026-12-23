@@ -228,10 +228,27 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, worldW, worldH);
 
-  if (state.mode === 'playing' && !state.reducedMotion && (state.combo >= 4 || state.ship.overchargeTimer > 0)) {
+  if (state.boss && !state.boss.dying && state.mode === 'playing') {
+    ctx.save();
+    ctx.strokeStyle = state.boss.accent;
+    ctx.globalAlpha = 0.14 + Math.sin(state.time * 4) * 0.06;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([8, 12]);
+    ctx.beginPath();
+    ctx.moveTo(22, 232); ctx.lineTo(worldW - 22, 232);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  if (state.mode === 'playing' && !state.reducedMotion && (state.combo >= 4 || state.ship.overchargeTimer > 0 || (state.waveEvent && state.waveEvent !== 'standard'))) {
     const over = state.ship.overchargeTimer > 0;
-    const col = over ? '255, 224, 90' : state.combo >= 6 ? '255, 92, 180' : '72, 210, 255';
-    const pulse = (over ? 0.24 : 0.14) + Math.abs(Math.sin(state.time * (over ? 14 : 7))) * (over ? 0.2 : 0.12);
+    const evCol = state.waveEvent === 'convoy' ? '255, 212, 82'
+      : state.waveEvent === 'meteorstorm' ? '255, 126, 71'
+      : state.waveEvent === 'ionstorm' ? '196, 142, 255'
+      : '255, 92, 138';
+    const col = over ? '255, 224, 90' : state.combo >= 6 ? '255, 92, 180' : state.combo >= 4 ? '72, 210, 255' : evCol;
+    const pulse = (over ? 0.24 : state.combo >= 4 ? 0.14 : 0.08) + Math.abs(Math.sin(state.time * (over ? 14 : 6))) * (over ? 0.2 : 0.09);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const lg = ctx.createLinearGradient(0, 0, 26, 0);

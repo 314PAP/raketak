@@ -1,5 +1,5 @@
 import {
-  COMBO_DURATION, SHIPS, SHIP_ORDER, DIFFICULTIES, SECTORS, WEAPON_ORDER, WEAPON_TYPES,
+  COMBO_DURATION, SHIPS, SHIP_ORDER, DIFFICULTIES, SECTORS, WEAPON_ORDER, WEAPON_TYPES, WAVE_EVENTS,
 } from './constants.js';
 import { BADGE_DEFS } from './achievements.js';
 
@@ -62,6 +62,9 @@ export function createHudController({ doc, sim, audio, career, input }) {
   const btnHaptics = el('btn-toggle-haptics');
   const btnTouchOffset = el('btn-toggle-offset');
   const badgeToast = el('badge-toast');
+  const btnContinueTitle = el('btn-continue-title');
+  const btnContinueOver = el('btn-continue-over');
+  const btnPlayAgain = el('btn-play-again');
 
   let lastMode = '';
   let lastPipsSig = '';
@@ -205,6 +208,22 @@ export function createHudController({ doc, sim, audio, career, input }) {
       leftDock?.classList.toggle('hidden', st.mode !== 'playing');
       if (st.mode === 'levelup') renderUpgradeCards(() => syncUi(true));
       if (titleBest) titleBest.textContent = `Rekord ${st.best.toLocaleString('cs-CZ')} · Nejlepší vlna ${st.bestWave}`;
+      const hasCp = sim.hasCheckpoint();
+      const cp = st.checkpoint;
+      const cpText = cp ? `Záchytný bod · V${cp.wave} (${SECTORS[cp.sectorIdx % SECTORS.length].name})` : '';
+      if (btnContinueTitle) {
+        btnContinueTitle.classList.toggle('hidden', !hasCp);
+        if (hasCp) btnContinueTitle.textContent = cpText;
+      }
+      if (btnContinueOver) {
+        btnContinueOver.classList.toggle('hidden', !hasCp);
+        if (hasCp) btnContinueOver.textContent = cpText;
+      }
+      if (btnPlayAgain) {
+        btnPlayAgain.classList.toggle('primary-btn', !hasCp);
+        btnPlayAgain.classList.toggle('secondary-btn', hasCp);
+        btnPlayAgain.textContent = hasCp ? 'Od vlny 1' : 'Hrát znovu';
+      }
       if (st.mode === 'gameover') {
         if (modeChanged) career.recordGameEnd(st);
         el('ov-score').textContent = st.score.toLocaleString('cs-CZ');
@@ -234,10 +253,13 @@ export function createHudController({ doc, sim, audio, career, input }) {
       }
       if (comboFill) comboFill.style.width = st.combo > 1 ? `${Math.max(0, Math.round((st.comboTimer / COMBO_DURATION) * 100))}%` : '0%';
       if (hudWave) {
-        const wSig = `${st.wave}:${st.sectorIdx}`;
+        const ev = st.waveEvent || 'standard';
+        const wSig = `${st.wave}:${st.sectorIdx}:${ev}`;
         if (wSig !== lastWaveSig) {
           lastWaveSig = wSig;
-          hudWave.innerHTML = `V${st.wave}<span class="wave-sector"> · ${SECTORS[st.sectorIdx].name}</span>`;
+          const evDef = WAVE_EVENTS[ev] || WAVE_EVENTS.standard;
+          const sub = evDef.label || SECTORS[st.sectorIdx].name;
+          hudWave.innerHTML = `V${st.wave}<span class="wave-sector" style="${evDef.label ? `color:${evDef.color}` : ''}"> · ${sub}</span>`;
         }
       }
       if (waveFill) waveFill.style.width = `${Math.round((st.boss ? 1 : (st.waveProgress || 0)) * 100)}%`;

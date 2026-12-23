@@ -729,6 +729,31 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   box-shadow: 0 0 16px -3px rgba(78, 240, 156, 0.5);
   color: #d6ffea;
 }
+.secondary-btn.checkpoint-btn {
+  width: 100%;
+  margin-top: 7px;
+  border-color: rgba(255, 196, 77, 0.52);
+  background: linear-gradient(180deg, rgba(64, 44, 14, 0.78), rgba(34, 22, 8, 0.88));
+  color: #ffe8a6;
+}
+.secondary-btn.checkpoint-btn:hover {
+  border-color: rgba(255, 222, 128, 0.88);
+  background: linear-gradient(180deg, rgba(88, 60, 18, 0.92), rgba(48, 32, 10, 0.96));
+  box-shadow: 0 0 18px -3px rgba(255, 196, 77, 0.55);
+  color: #fff8de;
+}
+.primary-btn.checkpoint-btn {
+  margin-bottom: 2px;
+  border-color: rgba(255, 238, 170, 0.72);
+  color: #201202;
+  background: linear-gradient(135deg, #ffe580 0%, #ff9838 100%);
+  box-shadow: 0 6px 22px rgba(255, 172, 56, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.primary-btn.checkpoint-btn:hover {
+  color: #160c00;
+  background: linear-gradient(135deg, #fff0a8 0%, #ffb052 100%);
+  box-shadow: 0 0 26px rgba(255, 196, 77, 0.68), 0 8px 26px rgba(255, 148, 42, 0.45);
+}
 .controls-line { margin: 8px 0 0; font-size: 11px; color: var(--muted); line-height: 1.3; }
 
 .stats-grid {

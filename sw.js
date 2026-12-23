@@ -1,4 +1,4 @@
-const STATIC_VERSION = '2026-12-23-v10';
+const STATIC_VERSION = '2026-12-23-v11';
 const BUILD_TOKEN = '__BUILD_VERSION__';
 const APP_VERSION = BUILD_TOKEN.startsWith('__') ? STATIC_VERSION : BUILD_TOKEN;
 const CACHE_NAME = `raketak-cache-${APP_VERSION}`;

@@ -1,8 +1,30 @@
-import { CHALLENGE_DEFS, SHIPS, STORAGE_KEY, clamp } from './constants.js';
+import { CHALLENGE_DEFS, MAX_WEAPON_LEVEL, SECTORS, SHIPS, STORAGE_KEY, WEAPON_TYPES, clamp } from './constants.js';
 import { addRing, addBolt, addText, spawnSparks, addFlash, addShake } from './particles.js';
 
+function sanitizeCheckpoint(cp) {
+  if (!cp || typeof cp !== 'object') return null;
+  const wave = Math.floor(Number(cp.wave) || 0);
+  if (wave < 2) return null;
+  return {
+    wave,
+    sectorIdx: Math.max(0, Math.floor(Number(cp.sectorIdx) || 0)) % SECTORS.length,
+    bossTier: Math.max(0, Math.floor(Number(cp.bossTier) || (wave - 1))),
+    score: Math.max(0, Math.floor(Number(cp.score) || 0)),
+    playerLevel: Math.max(1, Math.floor(Number(cp.playerLevel) || 1)),
+    xp: Math.max(0, Math.floor(Number(cp.xp) || 0)),
+    xpNext: Math.max(85, Math.floor(Number(cp.xpNext) || 85)),
+    shipId: SHIPS[cp.shipId] ? cp.shipId : 'valkyra',
+    difficulty: cp.difficulty === 'cadet' || cp.difficulty === 'veteran' ? cp.difficulty : 'arcade',
+    weaponType: WEAPON_TYPES[cp.weaponType] ? cp.weaponType : 'plasma',
+    weaponLevel: clamp(Math.floor(Number(cp.weaponLevel) || 1), 1, MAX_WEAPON_LEVEL),
+    missiles: clamp(Math.floor(Number(cp.missiles) || 4), 2, 18),
+    emp: clamp(Math.floor(Number(cp.emp) || 2), 1, 6),
+    stats: cp.stats && typeof cp.stats === 'object' ? cp.stats : {},
+  };
+}
+
 export function loadSavedData(storage) {
-  const def = { best: 0, bestWave: 1, totalKills: 0, shipId: 'valkyra', difficulty: 'arcade', leaderboard: [] };
+  const def = { best: 0, bestWave: 1, totalKills: 0, shipId: 'valkyra', difficulty: 'arcade', leaderboard: [], checkpoint: null };
   try {
     const raw = storage && storage.getItem(STORAGE_KEY);
     if (!raw) return def;
@@ -14,6 +36,7 @@ export function loadSavedData(storage) {
       shipId: SHIPS[p.shipId] ? p.shipId : 'valkyra',
       difficulty: p.difficulty === 'cadet' || p.difficulty === 'veteran' ? p.difficulty : 'arcade',
       leaderboard: Array.isArray(p.leaderboard) ? p.leaderboard.slice(0, 5) : [],
+      checkpoint: sanitizeCheckpoint(p.checkpoint),
     };
   } catch { return def; }
 }
@@ -28,8 +51,94 @@ export function saveSavedData(storage, state) {
       shipId: state.selectedShip,
       difficulty: state.difficulty || 'arcade',
       leaderboard: (state.leaderboard || []).slice(0, 5),
+      checkpoint: state.checkpoint || null,
     }));
   } catch { /* ignore */ }
+}
+
+export function captureCheckpoint(state, bossTier) {
+  const s = state.ship;
+  if (!s || state.wave < 2) return state.checkpoint || null;
+  return sanitizeCheckpoint({
+    wave: state.wave,
+    sectorIdx: state.sectorIdx,
+    bossTier,
+    score: state.score,
+    playerLevel: state.playerLevel,
+    xp: state.xp,
+    xpNext: state.xpNext,
+    shipId: state.selectedShip,
+    difficulty: state.difficulty,
+    weaponType: s.weaponType,
+    weaponLevel: s.weaponLevel,
+    missiles: Math.max(s.missiles, 4),
+    emp: Math.max(s.emp, 2),
+    stats: {
+      dmgMul: s.dmgMul, fireRateMul: s.fireRateMul, maxHp: s.maxHp, maxShield: s.maxShield,
+      missileDmgMul: s.missileDmgMul, empRank: s.empRank, magnetR: s.magnetR, podLevel: s.podLevel,
+      critChance: s.critChance, odGainMul: s.odGainMul, odDurBonus: s.odDurBonus, dashNova: s.dashNova,
+      shieldRegenMul: s.shieldRegenMul, xpMul: s.xpMul, missileSalvoBonus: s.missileSalvoBonus, missileCdMul: s.missileCdMul,
+    },
+  });
+}
+
+export function restoreCheckpoint(state, wd, makeShip) {
+  const cp = sanitizeCheckpoint(state.checkpoint);
+  if (!cp) return false;
+  state.selectedShip = cp.shipId;
+  state.difficulty = cp.difficulty;
+  state.wave = cp.wave;
+  state.sectorIdx = cp.sectorIdx;
+  state.score = cp.score;
+  state.playerLevel = cp.playerLevel;
+  state.xp = cp.xp;
+  state.xpNext = cp.xpNext;
+  wd.bossTier = cp.bossTier;
+  wd.bossSpawnedForWave = cp.wave - 1;
+  wd.waveTimer = 0;
+  const s = makeShip(cp.shipId);
+  const st = cp.stats || {};
+  for (const key of [
+    'dmgMul', 'fireRateMul', 'maxHp', 'maxShield', 'missileDmgMul', 'empRank', 'magnetR',
+    'podLevel', 'critChance', 'odGainMul', 'odDurBonus', 'dashNova', 'shieldRegenMul', 'xpMul',
+    'missileSalvoBonus', 'missileCdMul',
+  ]) {
+    if (typeof st[key] === 'number' && Number.isFinite(st[key])) s[key] = st[key];
+  }
+  s.weaponType = cp.weaponType;
+  s.weaponLevel = cp.weaponLevel;
+  s.missiles = Math.max(4, cp.missiles);
+  s.emp = Math.max(2, cp.emp);
+  s.hp = s.maxHp;
+  s.shield = s.maxShield;
+  s.invuln = 2.0;
+  state.ship = s;
+  return true;
+}
+
+export function applyUpgrade(state, fx, emit, id) {
+  const s = state.ship;
+  if (!s) return;
+  if (id === 'dmg') s.dmgMul = +(s.dmgMul + 0.22).toFixed(2);
+  else if (id === 'rate') s.fireRateMul = +(s.fireRateMul * 1.18).toFixed(2);
+  else if (id === 'wlevel') s.weaponLevel = Math.min(MAX_WEAPON_LEVEL, s.weaponLevel + 1);
+  else if (id === 'shield') { s.maxShield++; s.shield = s.maxShield; }
+  else if (id === 'repair') { s.maxHp++; s.hp = Math.min(s.maxHp, s.hp + 2); }
+  else if (id === 'missiles') { s.missiles = Math.min(18, s.missiles + 4); s.missileDmgMul += 0.25; }
+  else if (id === 'emp') { s.emp = Math.min(6, s.emp + 1); s.empRank++; }
+  else if (id === 'magnet') s.magnetR = Math.round(s.magnetR * 1.45);
+  else if (id === 'pods') s.podLevel = (s.podLevel || 0) + 1;
+  else if (id === 'crit') s.critChance = Math.min(0.65, (s.critChance || 0.14) + 0.12);
+  else if (id === 'overdrive') { s.odGainMul = +((s.odGainMul || 1) + 0.35).toFixed(2); s.odDurBonus = (s.odDurBonus || 0) + 2; }
+  else if (id === 'dashnova') s.dashNova = (s.dashNova || 0) + 1;
+  else if (id === 'regen') { s.shieldRegenMul = +((s.shieldRegenMul || 1) + 0.45).toFixed(2); s.shield = Math.max(s.shield, s.maxShield); }
+  else if (id === 'vampir') s.xpMul = +((s.xpMul || 1) + 0.25).toFixed(2);
+  else if (id === 'salvo') { s.missileSalvoBonus = (s.missileSalvoBonus || 0) + 1; s.missileCdMul = +((s.missileCdMul || 1) * 0.78).toFixed(2); }
+  state.pendingUpgrades = null;
+  if (state.mode === 'levelup') state.mode = 'playing';
+  addRing(fx, s.x, s.y, 12, 110, 0.45, '#ffe57a', 5);
+  addText(fx, s.x, s.y - 42, 'VYLEPŠENO!', '#ffe57a', 20, 1.0);
+  emit('pickup');
 }
 
 export function recordRun(state) {

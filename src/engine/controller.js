@@ -87,9 +87,11 @@ export function startArcade(doc = document, win = window) {
   el('btn-toggle-offset')?.addEventListener('click', () => { career.toggleTouchOffset(); hud.renderHangar(); });
 
   el('btn-play')?.addEventListener('click', () => { audio.unlock(); career.vibrate(15); sim.startGame(); hud.syncUi(true); });
+  el('btn-continue-title')?.addEventListener('click', () => { audio.unlock(); career.vibrate(18); sim.continueFromCheckpoint(); hud.syncUi(true); });
   el('btn-resume')?.addEventListener('click', () => { sim.resume(); hud.syncUi(true); });
   el('btn-restart-pause')?.addEventListener('click', () => { sim.restart(); hud.syncUi(true); });
   el('btn-menu-pause')?.addEventListener('click', () => { sim.toTitle(); hud.renderShipButtons(); hud.syncUi(true); });
+  el('btn-continue-over')?.addEventListener('click', () => { audio.unlock(); career.vibrate(18); sim.continueFromCheckpoint(); hud.syncUi(true); });
   el('btn-play-again')?.addEventListener('click', () => { audio.unlock(); sim.restart(); hud.syncUi(true); });
   el('btn-menu-over')?.addEventListener('click', () => { sim.toTitle(); hud.renderShipButtons(); hud.syncUi(true); });
   btnPause?.addEventListener('click', (e) => { if (e.detail > 0) btnPause.blur(); audio.unlock(); sim.togglePause(); hud.syncUi(true); });

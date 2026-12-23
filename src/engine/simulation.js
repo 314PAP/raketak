@@ -1,15 +1,15 @@
 import {
   DT, VIRTUAL_H, MIN_VIRTUAL_W, MAX_VIRTUAL_W, COMBO_DURATION, MAX_COMBO,
-  SHIPS, DIFFICULTIES, SECTORS, WEAPON_TYPES, WEAPON_ORDER, mulberry32, clamp,
+  SHIPS, DIFFICULTIES, SECTORS, WEAPON_TYPES, WEAPON_ORDER, WAVE_EVENTS, mulberry32, clamp,
 } from './constants.js';
 import { createFx, resetFx, addText, updateFx } from './particles.js';
-import { createWaveDirector, resetWaveDirector, updateWaveDirector, WAVE_DURATION } from './waves.js';
+import { createWaveDirector, resetWaveDirector, updateWaveDirector, WAVE_DURATION, pickWaveEvent } from './waves.js';
 import { updateBoss } from './bosses.js';
 import { firePrimary, launchMissileSalvo, triggerEmpNova, updateMissiles, computeAttractInput } from './weapons.js';
 import { createCombatHandlers } from './combat.js';
 import {
   loadSavedData, saveSavedData, pickChallenge, advanceChallenge,
-  triggerDash, checkNearMisses,
+  triggerDash, checkNearMisses, restoreCheckpoint,
 } from './progression.js';
 
 export function createSimulation({ seed = 1337, storage = null, worldW = 540, reducedMotion = false } = {}) {
@@ -29,7 +29,8 @@ export function createSimulation({ seed = 1337, storage = null, worldW = 540, re
     best: saved.best, bestWave: saved.bestWave, totalKills: saved.totalKills,
     leaderboard: saved.leaderboard,
     kills: 0, bossesKilled: 0, nearMisses: 0, crits: 0,
-    wave: 1, sectorIdx: 0,
+    wave: 1, sectorIdx: 0, waveEvent: 'standard',
+    checkpoint: saved.checkpoint || null,
     xp: 0, xpNext: 85, playerLevel: 1, pendingUpgrades: null,
     overdrive: 0, challenge: null,
     combo: 1, maxCombo: 1, comboTimer: 0,
@@ -99,7 +100,7 @@ export function createSimulation({ seed = 1337, storage = null, worldW = 540, re
     state.mode = targetMode;
     state.time = 0; state.score = 0; state.kills = 0; state.bossesKilled = 0;
     state.nearMisses = 0; state.crits = 0;
-    state.wave = 1; state.sectorIdx = 0;
+    state.wave = 1; state.sectorIdx = 0; state.waveEvent = 'standard';
     state.xp = 0; state.xpNext = 85; state.playerLevel = 1; state.pendingUpgrades = null;
     state.overdrive = 0;
     state.challenge = targetMode === 'playing' ? pickChallenge(rng) : null;
@@ -178,7 +179,10 @@ export function createSimulation({ seed = 1337, storage = null, worldW = 540, re
     updateWaveDirector(wd, dt, state, rng, fx, isTitle ? () => {} : emit, addBanner);
     if (state.boss) {
       const removed = updateBoss(state.boss, dt, state, fx, rng, isTitle ? () => {} : emit, () => {
-        addBanner(`VLNA ${state.wave} · ${SECTORS[state.sectorIdx].name}`, '#78f0c8', 3.0);
+        state.waveEvent = pickWaveEvent(state.wave);
+        const evDef = WAVE_EVENTS[state.waveEvent] || WAVE_EVENTS.standard;
+        const msg = evDef.banner ? `VLNA ${state.wave} · ${evDef.label.toUpperCase()}` : `VLNA ${state.wave} · ${SECTORS[state.sectorIdx].name}`;
+        addBanner(msg, evDef.color || '#78f0c8', 3.2);
       });
       if (removed) state.boss = null;
     }
@@ -215,6 +219,17 @@ export function createSimulation({ seed = 1337, storage = null, worldW = 540, re
       this.setWeaponType(WEAPON_ORDER[(idx + 1) % WEAPON_ORDER.length]);
     },
     chooseUpgrade: combat.applyUpgrade,
+    hasCheckpoint() { return Boolean(state.checkpoint && state.checkpoint.wave >= 2); },
+    continueFromCheckpoint() {
+      if (!this.hasCheckpoint()) { resetRun('playing'); return false; }
+      resetRun('playing');
+      if (!restoreCheckpoint(state, wd, makeShip)) return false;
+      state.waveEvent = pickWaveEvent(state.wave);
+      const evDef = WAVE_EVENTS[state.waveEvent] || WAVE_EVENTS.standard;
+      const suffix = evDef.label ? ` · ${evDef.label}` : ` · ${SECTORS[state.sectorIdx].name}`;
+      addBanner(`ZÁCHYTNÝ BOD · VLNA ${state.wave}${suffix}`, '#ffe57a', 3.0);
+      return true;
+    },
     startGame() { resetRun('playing'); },
     restart() { resetRun('playing'); },
     toTitle() { resetRun('title'); },

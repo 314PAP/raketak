@@ -322,4 +322,62 @@ test('CSS hover rules keep primary/install/update CTA buttons legible and clearK
   assert.equal(inp.read().dx, 0);
 });
 
+test('special waves rotate cleanly and checkpoints persist after boss defeat', async () => {
+  const { pickWaveEvent } = await import('../src/engine/waves.js');
+  assert.equal(pickWaveEvent(1), 'standard');
+  assert.equal(pickWaveEvent(2), 'convoy');
+  assert.equal(pickWaveEvent(3), 'meteorstorm');
+  assert.equal(pickWaveEvent(4), 'ionstorm');
+  assert.equal(pickWaveEvent(5), 'elitesquad');
+
+  const storeMap = new Map();
+  const mockStorage = {
+    getItem: (k) => storeMap.get(k) ?? null,
+    setItem: (k, v) => { storeMap.set(k, String(v)); },
+  };
+  const sim = createSimulation({ seed: 55, storage: mockStorage });
+  sim.startGame();
+  sim.chooseUpgrade('dmg');
+  sim.chooseUpgrade('shield');
+  const boss = createBoss(0, sim.state.worldW);
+  boss.entering = false;
+  sim.state.boss = boss;
+  sim.damageTarget('boss', 0, boss.maxHp * 2, boss.x, boss.y);
+
+  assert.equal(sim.hasCheckpoint(), true);
+  assert.equal(sim.state.wave, 2);
+
+  // Simulate reload with persisted checkpoint
+  const sim2 = createSimulation({ seed: 56, storage: mockStorage });
+  assert.equal(sim2.hasCheckpoint(), true);
+  assert.equal(sim2.continueFromCheckpoint(), true);
+  assert.equal(sim2.state.wave, 2);
+  assert.equal(sim2.state.waveEvent, 'convoy');
+  assert.equal(sim2.state.ship.hp, sim2.state.ship.maxHp);
+  assert.ok(sim2.state.ship.dmgMul > 1);
+
+  // Fresh startGame always starts cleanly at Wave 1
+  sim2.startGame();
+  assert.equal(sim2.state.wave, 1);
+  assert.equal(sim2.state.score, 0);
+});
+
+test('boss phase barriers, charge telegraphs, and sweeping beams render cleanly', () => {
+  const sim = createSimulation({ seed: 77, worldW: 540 });
+  const bd = createBackdrop(540, 720, 42);
+  const sp = createSpriteBank();
+  sim.startGame();
+  for (let tier = 0; tier < 8; tier++) {
+    const b = createBoss(tier, 540);
+    b.entering = false;
+    b.phase = 3;
+    b.shieldTimer = 1.1;
+    b.chargeGlow = 0.85;
+    b.beam = { state: 'fire', timer: 0.6, x: 240, vx: 90, width: 58 };
+    sim.state.boss = b;
+    sim.step(DT, { dx: 0, dy: 0, fire: false });
+    assert.doesNotThrow(() => renderWorld(stubCtx(), sim, bd, sp, 1080, 1920));
+  }
+});
+
 
