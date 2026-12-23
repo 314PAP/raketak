@@ -19,6 +19,10 @@ export function drawAsteroid(ctx, a, sectorIdx) {
       g.addColorStop(0, '#968b7c');
       g.addColorStop(0.55, '#584e43');
       g.addColorStop(1, '#261f19');
+    } else if (a.kind === 'volatile') {
+      g.addColorStop(0, '#78486c');
+      g.addColorStop(0.55, '#46223c');
+      g.addColorStop(1, '#1c0d1a');
     } else {
       g.addColorStop(0, sec.rockRim);
       g.addColorStop(0.45, sec.rockBase);
@@ -40,7 +44,7 @@ export function drawAsteroid(ctx, a, sectorIdx) {
       ctx.stroke();
     }
 
-    // Glowing ore veins
+    // Glowing ore veins or unstable volatile plasma core
     if (a.kind === 'ore') {
       ctx.strokeStyle = sec.oreGlow;
       ctx.lineWidth = 2.2;
@@ -51,6 +55,21 @@ export function drawAsteroid(ctx, a, sectorIdx) {
       ctx.moveTo(-a.r * 0.05, a.r * 0.18);
       ctx.lineTo(a.r * 0.16, a.r * 0.46);
       ctx.stroke();
+    } else if (a.kind === 'volatile') {
+      ctx.strokeStyle = '#ff5c99';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-a.r * 0.42, -a.r * 0.22);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(a.r * 0.44, a.r * 0.18);
+      ctx.moveTo(a.r * 0.28, -a.r * 0.38);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(-a.r * 0.24, a.r * 0.42);
+      ctx.stroke();
+      ctx.fillStyle = '#ffcce0';
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(4, a.r * 0.22), 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // Damage cracks when HP below 65%
@@ -67,13 +86,13 @@ export function drawAsteroid(ctx, a, sectorIdx) {
       ctx.stroke();
     }
 
-    ctx.strokeStyle = a.kind === 'ore' ? sec.oreGlow : 'rgba(255,255,255,0.22)';
-    ctx.lineWidth = a.kind === 'ore' ? 1.6 : 1.1;
+    ctx.strokeStyle = a.kind === 'ore' ? sec.oreGlow : a.kind === 'volatile' ? '#ff6ea8' : 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = a.kind === 'ore' || a.kind === 'volatile' ? 1.7 : 1.1;
     ctx.stroke();
 
     // Orbiting pebble chips around large asteroids
     if (a.r >= 27) {
-      ctx.fillStyle = a.kind === 'ore' ? sec.oreGlow : sec.rockRim;
+      ctx.fillStyle = a.kind === 'ore' ? sec.oreGlow : a.kind === 'volatile' ? '#ff88b8' : sec.rockRim;
       for (let i = 0; i < 2; i++) {
         const oa = a.rot * 0.6 + i * Math.PI + a.id;
         ctx.beginPath();
@@ -315,6 +334,28 @@ export function drawEnemy(ctx, e, time, sprites) {
     ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.fillStyle = `rgba(255,80,105,${0.6 + glow * 0.4})`;
     ctx.beginPath(); ctx.arc(0, 0, 5.5, 0, Math.PI * 2); ctx.fill();
+  } else if (e.kind === 'interceptor') {
+    if (e.telegraphTimer > 0) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 92, 168, ${0.45 + Math.sin(time * 32) * 0.35})`;
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(0, 14);
+      ctx.lineTo(Math.cos(e.aimAngle) * 520, Math.sin(e.aimAngle) * 520);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.fillStyle = e.flash > 0 ? '#ffffff' : '#6c38a8';
+    ctx.strokeStyle = e.flash > 0 ? '#ffffff' : '#e0aaff';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 22); ctx.lineTo(14, -4); ctx.lineTo(22, -16); ctx.lineTo(6, -12);
+    ctx.lineTo(0, -20); ctx.lineTo(-6, -12); ctx.lineTo(-22, -16); ctx.lineTo(-14, -4);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    sprites.drawGlow(ctx, 0, -6, 12, '#c878ff', 0.72);
+    ctx.fillStyle = '#ffe0ff';
+    ctx.beginPath(); ctx.arc(0, 4, 3.2, 0, Math.PI * 2); ctx.fill();
   } else if (e.kind === 'gunship') {
     const g = ctx.createLinearGradient(0, -26, 0, 28);
     g.addColorStop(0, e.flash > 0 ? '#ffffff' : '#7f4452');
@@ -331,12 +372,9 @@ export function drawEnemy(ctx, e, time, sprites) {
     ctx.fillRect(10, 12, 6, 10);
     ctx.fillStyle = '#ffd69a';
     ctx.beginPath(); ctx.arc(0, -2, 6, 0, Math.PI * 2); ctx.fill();
-    // Mini health bar above gunship
     if (e.hp < e.maxHp) {
-      ctx.fillStyle = 'rgba(0,0,0,0.6)';
-      ctx.fillRect(-22, -36, 44, 5);
-      ctx.fillStyle = '#ff6b7f';
-      ctx.fillRect(-22, -36, 44 * Math.max(0, e.hp / e.maxHp), 5);
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(-22, -36, 44, 5);
+      ctx.fillStyle = '#ff6b7f'; ctx.fillRect(-22, -36, 44 * Math.max(0, e.hp / e.maxHp), 5);
     }
   }
   ctx.restore();
@@ -345,40 +383,28 @@ export function drawEnemy(ctx, e, time, sprites) {
 export function drawPickupAndGems(ctx, state, time, sprites) {
   for (const g of state.gems) {
     sprites.drawGlow(ctx, g.x, g.y, g.r * 2.2, g.value >= 60 ? '#ffe066' : '#66f0ff', 0.55);
-    ctx.save();
-    ctx.translate(g.x, g.y);
-    ctx.rotate(time * 2.6 + g.x * 0.05);
+    ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(time * 2.6 + g.x * 0.05);
     ctx.fillStyle = g.value >= 60 ? '#fff099' : '#c8faff';
     ctx.strokeStyle = g.value >= 60 ? '#ffb700' : '#28d8f0';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(0, -g.r); ctx.lineTo(g.r * 0.72, 0); ctx.lineTo(0, g.r); ctx.lineTo(-g.r * 0.72, 0);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.restore();
+    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
   }
-
   for (const p of state.pickups) {
-    const bob = Math.sin(time * 5 + p.x) * 2.5;
-    const py = p.y + bob;
+    const py = p.y + Math.sin(time * 5 + p.x) * 2.5;
     sprites.drawGlow(ctx, p.x, py, 28, p.color, 0.5);
-    ctx.save();
-    ctx.translate(p.x, py);
-    ctx.fillStyle = p.bg;
-    ctx.strokeStyle = p.color;
-    ctx.lineWidth = 2.2;
+    ctx.save(); ctx.translate(p.x, py);
+    ctx.fillStyle = p.bg; ctx.strokeStyle = p.color; ctx.lineWidth = 2.2;
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
-      const hx = Math.cos(a) * p.r;
-      const hy = Math.sin(a) * p.r;
-      if (i === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+      if (i === 0) ctx.moveTo(Math.cos(a) * p.r, Math.sin(a) * p.r);
+      else ctx.lineTo(Math.cos(a) * p.r, Math.sin(a) * p.r);
     }
     ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 14px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(p.code, 0, 1);
+    ctx.fillStyle = '#ffffff'; ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.code, 0, 1);
     ctx.restore();
   }
 }

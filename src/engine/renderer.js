@@ -2,6 +2,7 @@ import { drawBackdrop } from './backgrounds.js';
 import { drawAsteroid, drawPlayerShip, drawEnemy, drawPickupAndGems } from './draw-entities.js';
 import { drawProjectiles } from './draw-projectiles.js';
 import { drawBoss } from './draw-bosses.js';
+import { findHomingTarget } from './weapons.js';
 
 export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
   const { state, fx } = sim;
@@ -13,7 +14,6 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
 
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  // Fill any microscopic letterbox edge seamlessly with deep space dark
   ctx.fillStyle = '#040814';
   ctx.fillRect(0, 0, viewW, viewH);
 
@@ -32,14 +32,43 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
   // Layer 2: Pickups & magnetized crystal gems
   drawPickupAndGems(ctx, state, state.time, sprites);
 
-  // Layer 3: Asteroids
-  for (const a of state.asteroids) drawAsteroid(ctx, a, state.sectorIdx);
+  // Layer 3: Asteroids (with volatile plasma aura)
+  for (const a of state.asteroids) {
+    if (a.kind === 'volatile') {
+      const pulse = 0.35 + Math.sin(state.time * 8 + a.id) * 0.2;
+      sprites.drawGlow(ctx, a.x, a.y, a.r * 1.9, '#ff5294', pulse);
+    }
+    drawAsteroid(ctx, a, state.sectorIdx);
+  }
 
   // Layer 4: Enemies
   for (const e of state.enemies) drawEnemy(ctx, e, state.time, sprites);
 
   // Layer 5: Boss (with live tracking turrets)
   if (state.boss) drawBoss(ctx, state.boss, worldH, state.time, sprites, state.ship);
+
+  // Layer 5b: Homing missile lock-on brackets
+  if (state.missiles.length > 0) {
+    const drawn = new Set();
+    for (const m of state.missiles) {
+      const tgt = findHomingTarget(state, m.x, m.y);
+      if (!tgt || drawn.has(tgt)) continue;
+      drawn.add(tgt);
+      const rad = (tgt.r || 24) + 10 + Math.sin(state.time * 16) * 2.5;
+      ctx.save();
+      ctx.translate(tgt.x, tgt.y);
+      ctx.rotate(state.time * 2.2);
+      ctx.strokeStyle = 'rgba(255, 140, 72, 0.85)';
+      ctx.lineWidth = 1.8;
+      for (let k = 0; k < 4; k++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.beginPath();
+        ctx.moveTo(rad - 7, -rad); ctx.lineTo(rad, -rad); ctx.lineTo(rad, -rad + 7);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
 
   // Layer 6: Smoke particles (under foreground bright glow)
   const smokeSpr = sprites.getSmoke(64);
@@ -158,7 +187,7 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
     ctx.restore();
   }
 
-  // Layer 12: Dramatic boss warning edge pulse
+  // Layer 12: Dramatic boss warning edge pulse + arrival reticle
   if (state.bossWarning > 0) {
     const p = 0.12 + Math.abs(Math.sin(state.time * 9)) * 0.22;
     ctx.fillStyle = `rgba(255, 45, 70, ${p})`;
@@ -166,6 +195,12 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
     ctx.fillRect(0, worldH - 18, worldW, 18);
     ctx.fillRect(0, 0, 12, worldH);
     ctx.fillRect(worldW - 12, 0, 12, worldH);
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 92, 114, ${0.35 + Math.sin(state.time * 12) * 0.25})`;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath(); ctx.arc(worldW / 2, 128, 52, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
   }
 
   // Layer 13: Screen impact flash

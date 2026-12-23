@@ -13,7 +13,6 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
       state.xp -= state.xpNext;
       state.playerLevel++;
       state.xpNext = Math.round(state.xpNext * 1.38 + 45);
-      // Roll 3 distinct upgrades
       const pool = UPGRADE_POOL.slice();
       const rng = getRng();
       const picks = [];
@@ -57,12 +56,29 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
     state.pickups.push(createPickup(boss.x - 42, boss.y, state.ship.weaponLevel < MAX_WEAPON_LEVEL ? 'weapon' : 'overcharge'));
     state.pickups.push(createPickup(boss.x + 42, boss.y, 'missile'));
     state.pickups.push(createPickup(boss.x, boss.y - 18, state.ship.hp < state.ship.maxHp ? 'repair' : 'shield'));
+    if (state.ship.shield < state.ship.maxShield) state.ship.shield++;
     grantXp(95);
     state.wave++;
+    state.waveProgress = 0;
     state.bestWave = Math.max(state.bestWave, state.wave);
     state.sectorIdx = sectorIndexForWave(state.wave);
     wd.waveTimer = 0;
     persist();
+  }
+
+  function detonateVolatile(ax, ay, radius = 115, blastDmg = 85) {
+    addRing(fx, ax, ay, 8, radius, 0.42, '#ff5c99', 6);
+    for (let j = state.enemies.length - 1; j >= 0; j--) {
+      const e = state.enemies[j];
+      if (Math.hypot(e.x - ax, e.y - ay) <= radius + e.r) damageTarget('enemy', j, blastDmg, e.x, e.y);
+    }
+    for (let j = state.asteroids.length - 1; j >= 0; j--) {
+      const a = state.asteroids[j];
+      if (Math.hypot(a.x - ax, a.y - ay) <= radius + a.r) damageTarget('asteroid', j, blastDmg, a.x, a.y);
+    }
+    if (state.boss && !state.boss.dying && Math.hypot(state.boss.x - ax, state.boss.y - ay) <= radius + state.boss.r) {
+      damageTarget('boss', 0, blastDmg, ax, ay);
+    }
   }
 
   function damageTarget(kind, idx, dmg, hx, hy, isCrit = false) {
@@ -83,17 +99,19 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
       const a = state.asteroids[idx];
       if (!a) return;
       a.hp -= finalDmg; a.flash = 0.08;
-      spawnSparks(fx, rng, hx, hy, 3, a.kind === 'ore' ? '#ffd97a' : '#d6ccc2', 140, 2, 0.24);
+      spawnSparks(fx, rng, hx, hy, 3, a.kind === 'ore' ? '#ffd97a' : a.kind === 'volatile' ? '#ff78b4' : '#d6ccc2', 140, 2, 0.24);
       if (a.hp <= 0) {
         state.asteroids.splice(idx, 1);
         state.kills++; bumpCombo();
-        awardScore(a.score, a.x, a.y, a.kind === 'ore' ? '#ffe07d' : '#f0e6dc');
-        grantXp(a.kind === 'ore' ? 22 : 10);
-        chargeOverdrive(state, a.kind === 'ore' ? 10 : 5, fx, emit);
+        awardScore(a.score, a.x, a.y, a.kind === 'ore' ? '#ffe07d' : a.kind === 'volatile' ? '#ff85b8' : '#f0e6dc');
+        grantXp(a.kind === 'ore' ? 22 : a.kind === 'volatile' ? 18 : 10);
+        chargeOverdrive(state, a.kind === 'ore' ? 10 : a.kind === 'volatile' ? 9 : 5, fx, emit);
         advanceChallenge(state, 'kills', 1, fx, rng, emit, awardScore, grantXp);
-        spawnExplosion(fx, rng, a.x, a.y, a.r / 24, a.kind === 'ore' ? '#ffd452' : '#ff9842');
-        addShake(fx, a.r > 26 ? 6.5 : 3.2, state.reducedMotion);
+        const expCol = a.kind === 'ore' ? '#ffd452' : a.kind === 'volatile' ? '#ff5294' : '#ff9842';
+        spawnExplosion(fx, rng, a.x, a.y, a.r / 24, expCol);
+        addShake(fx, a.r > 26 || a.kind === 'volatile' ? 7 : 3.2, state.reducedMotion);
         emit('explode', { size: a.r / 26 });
+        if (a.kind === 'volatile') detonateVolatile(a.x, a.y);
         if (a.canSplit) {
           for (let k = -1; k <= 1; k += 2) {
             state.asteroids.push(createAsteroid(rng, a.x + k * 10, a.y, a.r * 0.56, a.vy * 1.15, 'rock', a.vx + k * 58));
@@ -115,10 +133,10 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
         state.enemies.splice(idx, 1);
         state.kills++; bumpCombo();
         awardScore(e.score, e.x, e.y, '#ffcb6b');
-        grantXp(e.kind === 'gunship' ? 36 : 18);
+        grantXp(e.kind === 'gunship' ? 36 : e.kind === 'interceptor' ? 24 : 18);
         chargeOverdrive(state, e.kind === 'gunship' ? 16 : 9, fx, emit);
         advanceChallenge(state, 'kills', 1, fx, rng, emit, awardScore, grantXp);
-        spawnExplosion(fx, rng, e.x, e.y, e.kind === 'gunship' ? 1.55 : 1.0, e.kind === 'mine' ? '#ff5566' : '#ff9842');
+        spawnExplosion(fx, rng, e.x, e.y, e.kind === 'gunship' ? 1.55 : 1.0, e.kind === 'mine' ? '#ff5566' : e.kind === 'interceptor' ? '#c878ff' : '#ff9842');
         addShake(fx, e.kind === 'gunship' ? 10 : 5, state.reducedMotion);
         emit('explode', { size: e.kind === 'gunship' ? 1.5 : 0.95 });
         if (e.kind === 'mine') {
@@ -127,7 +145,7 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
             state.enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(ang) * 165, vy: Math.sin(ang) * 165, r: 4.5, color: '#ff5c72', kind: 'orb', life: 2.2 });
           }
         }
-        const gCount = e.kind === 'gunship' ? 5 : 2;
+        const gCount = e.kind === 'gunship' ? 5 : e.kind === 'interceptor' ? 3 : 2;
         for (let g = 0; g < gCount; g++) state.gems.push(createGem(rng, e.x, e.y, e.kind === 'gunship' ? 55 : 30));
         if (e.kind === 'gunship' || rng() < 0.22) state.pickups.push(createPickup(e.x, e.y, choosePickupType(rng, state)));
       }
@@ -280,6 +298,26 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
       } else if (e.kind === 'mine') {
         e.rot += dt * 1.8; e.pulse += dt * 6;
         e.x += clamp(s.x - e.x, -65, 65) * dt * 0.85; e.y += e.vy * dt;
+      } else if (e.kind === 'interceptor') {
+        if (e.y < e.targetY) e.y += e.vy * dt;
+        else if (e.age > e.leaveAt) e.y += e.vy * 1.35 * dt;
+        else if (e.telegraphTimer <= 0) {
+          e.x += e.vx * dt;
+          if (e.x < 34 || e.x > state.worldW - 34) e.vx *= -1;
+        }
+        if (e.telegraphTimer > 0) {
+          e.telegraphTimer -= dt;
+          if (e.telegraphTimer <= 0) {
+            state.enemyBullets.push({ x: e.x, y: e.y + 16, vx: Math.cos(e.aimAngle) * 395, vy: Math.sin(e.aimAngle) * 395, r: 5.5, color: '#d878ff', kind: 'needle', life: 3.4 });
+            e.fireTimer = 2.3;
+          }
+        } else {
+          e.fireTimer -= dt;
+          if (e.fireTimer <= 0 && e.y > 24 && e.y < state.worldH - 220) {
+            e.aimAngle = Math.atan2(s.y - e.y, s.x - e.x);
+            e.telegraphTimer = 0.65;
+          }
+        }
       } else if (e.kind === 'gunship') {
         if (e.y < e.targetY) e.y += e.vy * dt;
         else if (e.age > e.leaveAt) e.y += e.vy * 1.2 * dt;

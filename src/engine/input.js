@@ -88,9 +88,10 @@ export function createArcadeInput() {
   };
 }
 
-export function attachArcadeInput(win, canvas, toWorld, getMode, onFirstGesture) {
+export function attachArcadeInput(win, canvas, toWorld, getMode, onFirstGesture, getTouchOffset = () => true) {
   const input = createArcadeInput();
   const unlock = () => { if (onFirstGesture) onFirstGesture(); };
+  let activePointerId = null;
 
   win.addEventListener('keydown', (e) => {
     unlock();
@@ -106,13 +107,18 @@ export function attachArcadeInput(win, canvas, toWorld, getMode, onFirstGesture)
     canvas.addEventListener(t, (e) => {
       if (t === 'pointerdown') {
         unlock();
+        if (e.button === 2) { if (getMode() === 'playing') input.triggerMissile(); return; }
+        if (activePointerId === null) activePointerId = e.pointerId ?? 'mouse';
         if (canvas.setPointerCapture && e.pointerId !== undefined) {
           try { canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
         }
-        if (e.button === 2) { if (getMode() === 'playing') input.triggerMissile(); return; }
+      } else if (activePointerId !== null && (e.pointerId ?? 'mouse') !== activePointerId) {
+        return;
       }
       const p = toWorld(e.clientX, e.clientY);
-      input.handlePointer(t, p.x, p.y);
+      const yOff = e.pointerType === 'touch' && getTouchOffset() ? 44 : 0;
+      input.handlePointer(t, p.x, p.y - yOff);
+      if (t === 'pointerup' || t === 'pointercancel') activePointerId = null;
     });
   }
   return input;

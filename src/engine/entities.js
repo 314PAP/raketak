@@ -22,21 +22,22 @@ export function makeAsteroidShape(rng, r, vertices = 11) {
 
 export function createAsteroid(rng, x, y, r, vy, kind = 'rock', vx = 0) {
   const ore = kind === 'ore';
-  const hpMul = ore ? 2.4 : 1.0;
+  const volatile = kind === 'volatile';
+  const hpMul = ore ? 2.4 : volatile ? 1.35 : 1.0;
   const hp = Math.max(12, Math.round((r * r) / 17 * hpMul));
-  const shape = makeAsteroidShape(rng, r, ore ? 9 : 11);
+  const shape = makeAsteroidShape(rng, r, ore ? 9 : volatile ? 10 : 11);
   return {
     id: uid(),
-    kind, // 'rock' | 'ore'
+    kind, // 'rock' | 'ore' | 'volatile'
     x, y, vx, vy, r,
     hp, maxHp: hp,
     rot: rng() * Math.PI * 2,
-    vrot: (rng() - 0.5) * (ore ? 1.1 : 1.9),
+    vrot: (rng() - 0.5) * (ore ? 1.1 : volatile ? 2.4 : 1.9),
     pts: shape.pts,
     craters: shape.craters,
     flash: 0,
-    score: Math.round((ore ? 90 : 35) + r * 1.4),
-    canSplit: r >= 27,
+    score: Math.round((ore ? 90 : volatile ? 85 : 35) + r * 1.4),
+    canSplit: r >= 27 && !volatile,
   };
 }
 
@@ -87,6 +88,25 @@ export function createGunship(rng, x, y, wave) {
     leaveAt: 13,
     flash: 0,
     score: 360 + wave * 35,
+  };
+}
+
+export function createInterceptor(rng, x, y, wave) {
+  const hp = 42 + wave * 9;
+  return {
+    id: uid(),
+    kind: 'interceptor',
+    x, y, vx: (rng() < 0.5 ? -1 : 1) * 72, vy: 120 + Math.min(80, wave * 7),
+    r: 19,
+    hp, maxHp: hp,
+    targetY: 100 + rng() * 110,
+    fireTimer: 1.6 + rng() * 0.8,
+    telegraphTimer: 0,
+    aimAngle: Math.PI / 2,
+    age: 0,
+    leaveAt: 9.5 + rng() * 3,
+    flash: 0,
+    score: 210 + wave * 18,
   };
 }
 

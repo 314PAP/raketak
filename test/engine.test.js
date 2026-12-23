@@ -199,4 +199,39 @@ test('dash grants brief invulnerability, near-miss rewards score, and overdrive 
   assert.ok(sim.state.crits >= 1);
 });
 
+test('volatile asteroid triggers chain blast and interceptor telegraphs before firing', () => {
+  const sim = createSimulation({ seed: 21 });
+  sim.startGame();
+  sim.state.asteroids.push({
+    id: 7001, kind: 'volatile', x: 200, y: 200, vx: 0, vy: 0, r: 22, hp: 1, maxHp: 30,
+    rot: 0, vrot: 0, pts: [], craters: [], flash: 0, score: 85, canSplit: false,
+  });
+  sim.state.asteroids.push({
+    id: 7002, kind: 'rock', x: 245, y: 205, vx: 0, vy: 0, r: 18, hp: 10, maxHp: 10,
+    rot: 0, vrot: 0, pts: [], craters: [], flash: 0, score: 35, canSplit: false,
+  });
+  sim.damageTarget('asteroid', 0, 10, 200, 200);
+  assert.equal(sim.state.asteroids.length, 0);
 
+  sim.state.enemies.push({
+    id: 7003, kind: 'interceptor', x: 220, y: 120, vx: 40, vy: 100, r: 19, hp: 50, maxHp: 50,
+    targetY: 120, fireTimer: 0.02, telegraphTimer: 0, aimAngle: Math.PI / 2, age: 0, leaveAt: 10, flash: 0, score: 210,
+  });
+  sim.step(DT, { dx: 0, dy: 0, fire: false });
+  sim.step(DT, { dx: 0, dy: 0, fire: false });
+  assert.ok(sim.state.enemies[0].telegraphTimer > 0);
+  for (let i = 0; i < 45; i++) sim.step(DT, { dx: 0, dy: 0, fire: false });
+  assert.ok(sim.state.enemyBullets.length > 0);
+});
+
+test('PWA manifest, service worker, and icons exist and are valid', () => {
+  const mf = JSON.parse(readFileSync('manifest.webmanifest', 'utf8'));
+  assert.equal(mf.id, '/');
+  assert.equal(mf.display, 'standalone');
+  assert.ok(mf.short_name.length <= 12);
+  assert.ok(mf.icons.some((i) => i.sizes === '192x192' && i.purpose === 'any'));
+  assert.ok(mf.icons.some((i) => i.sizes === '512x512' && i.purpose === 'any'));
+  assert.ok(mf.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'));
+  const sw = readFileSync('sw.js', 'utf8');
+  assert.ok(sw.includes('SKIP_WAITING'));
+});

@@ -1,5 +1,5 @@
 import {
-  DT, VIRTUAL_H, MIN_VIRTUAL_W, MAX_VIRTUAL_W,
+  DT, VIRTUAL_H, MIN_VIRTUAL_W, MAX_VIRTUAL_W, COMBO_DURATION,
   SHIPS, SHIP_ORDER, SECTORS, WEAPON_ORDER, WEAPON_TYPES, clamp,
 } from './constants.js';
 import { createSimulation } from './simulation.js';
@@ -8,6 +8,8 @@ import { createSpriteBank } from './sprites.js';
 import { createBackdrop, updateBackdrop } from './backgrounds.js';
 import { renderWorld } from './renderer.js';
 import { attachArcadeInput } from './input.js';
+import { initPwa } from './pwa.js';
+import { createCareerStore, BADGE_DEFS } from './achievements.js';
 
 const DASH_RING_LEN = 169.65;
 const DASH_BOLT_SVG = '<svg class="dash-bolt" viewBox="0 0 20 20" aria-hidden="true"><path d="M11.5 1.8 4.2 11h5.1l-1 7.2L15.8 9h-5.2z" fill="currentColor"/></svg>';
@@ -17,21 +19,22 @@ const WEAPON_ICONS = {
   flak: '<svg class="wep-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.5V4.2M10 16.5 4.2 6.8M10 16.5 15.8 6.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="4.2" cy="5.6" r="1.6" fill="#fff"/><circle cx="10" cy="3.6" r="1.7" fill="#fff"/><circle cx="15.8" cy="5.6" r="1.6" fill="#fff"/></svg>',
   ion: '<svg class="wep-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M11.8 2 5.4 10.6h4.2L8.2 18l6.4-8.8h-4.2z" fill="currentColor"/><circle cx="5.4" cy="10.6" r="1.3" fill="#fff"/><circle cx="14.6" cy="9.2" r="1.3" fill="#fff"/></svg>',
 };
+const SHIP_ICONS = {
+  valkyra: '<svg class="ship-ico" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 26 16 36 27 27 29 24 34 20 29 16 34 13 29 4 27 14 16Z" fill="currentColor" stroke="#fff" stroke-width="1.4"/></svg>',
+  titan: '<svg class="ship-ico" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5 28 14 37 23 35 33 25 30 23 35 17 35 15 30 5 33 3 23 12 14Z" fill="currentColor" stroke="#fff" stroke-width="1.4"/></svg>',
+  fantom: '<svg class="ship-ico" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 24 16 37 30 26 27 20 36 14 27 3 30 16 16Z" fill="currentColor" stroke="#fff" stroke-width="1.4"/></svg>',
+};
 
 export function makeQaHook(simOrGame) {
   return () => {
     const s = simOrGame.state;
     return {
-      score: s.score,
-      state: s.mode,
+      score: s.score, state: s.mode,
       speed: s.ship?.speed ?? s.speed ?? 0,
-      wave: s.wave || 1,
-      level: s.playerLevel || 1,
+      wave: s.wave || 1, level: s.playerLevel || 1,
       weaponType: s.ship?.weaponType || 'plasma',
-      hp: s.ship ? s.ship.hp : 0,
-      shield: s.ship ? s.ship.shield : 0,
-      missiles: s.ship ? s.ship.missiles : 0,
-      emp: s.ship ? s.ship.emp : 0,
+      hp: s.ship ? s.ship.hp : 0, shield: s.ship ? s.ship.shield : 0,
+      missiles: s.ship ? s.ship.missiles : 0, emp: s.ship ? s.ship.emp : 0,
       boss: s.boss ? { name: s.boss.name, hp: s.boss.hp, maxHp: s.boss.maxHp } : null,
     };
   };
@@ -43,23 +46,23 @@ export function startArcade(doc = document, win = window) {
   const reducedMotion = Boolean(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const storage = (() => { try { return win.localStorage; } catch { return null; } })();
 
-  const sim = createSimulation({
-    seed: (Date.now() & 0xffff) || 1,
-    storage,
-    worldW: 560,
-    reducedMotion,
-  });
+  const sim = createSimulation({ seed: (Date.now() & 0xffff) || 1, storage, worldW: 560, reducedMotion });
   const audio = createAudio();
   const sprites = createSpriteBank();
   const backdrop = createBackdrop(sim.state.worldW, VIRTUAL_H, 42);
+  const career = createCareerStore(storage, win);
+  initPwa(doc, win);
 
   const el = (id) => doc.getElementById(id);
   const hud = el('hud');
   const hudScore = el('hud-score');
   const hudCombo = el('hud-combo');
+  const comboFill = el('combo-fill');
   const hudWave = el('hud-wave');
+  const waveFill = el('wave-fill');
   const hudBest = el('hud-best');
   const hudHp = el('hud-hp');
+  const hpPips = el('hp-pips');
   const hudWeapon = el('hud-weapon');
   const xpFill = el('xp-fill');
   const xpLabel = el('xp-label');
@@ -89,6 +92,19 @@ export function startArcade(doc = document, win = window) {
   const empCount = el('emp-count');
   const leftDock = el('left-dock');
   const weaponDock = el('weapon-dock');
+  const hangarModal = el('hangar-modal');
+  const badgeGrid = el('badge-grid');
+  const careerStatsEl = el('career-stats');
+  const btnHaptics = el('btn-toggle-haptics');
+  const btnTouchOffset = el('btn-toggle-offset');
+  const badgeToast = el('badge-toast');
+
+  function showBadgeToast(badge) {
+    if (!badgeToast) return;
+    badgeToast.textContent = `Odznak odemčen: ${badge.title}`;
+    badgeToast.classList.remove('hidden');
+    setTimeout(() => badgeToast.classList.add('hidden'), 3200);
+  }
 
   function resize() {
     const w = Math.max(320, win.innerWidth);
@@ -109,7 +125,9 @@ export function startArcade(doc = document, win = window) {
     return { x: (cx - r.left - ox) / scale, y: (cy - r.top - oy) / scale };
   }
 
-  const input = attachArcadeInput(win, canvas, toWorld, () => sim.state.mode, () => audio.unlock());
+  const input = attachArcadeInput(
+    win, canvas, toWorld, () => sim.state.mode, () => audio.unlock(), () => career.isTouchOffsetOn(),
+  );
 
   function renderShipButtons() {
     if (!shipList) return;
@@ -120,14 +138,16 @@ export function startArcade(doc = document, win = window) {
       b.type = 'button';
       b.className = `ship-card${sim.state.selectedShip === id ? ' active' : ''}`;
       b.style.setProperty('--accent', sp.accent);
-      b.innerHTML = `<strong>${sp.name}</strong><span>${sp.role}</span>`;
-      b.addEventListener('click', () => { audio.unlock(); audio.gem(3); sim.selectShip(id); renderShipButtons(); });
+      b.innerHTML = `${SHIP_ICONS[id] || ''}<strong>${sp.name}</strong><span>${sp.role}</span><small>Trup ${sp.maxHp} · Štít ${sp.maxShield}</small>`;
+      b.addEventListener('click', () => {
+        audio.unlock(); audio.gem(3); career.vibrate(10);
+        sim.selectShip(id); renderShipButtons();
+      });
       shipList.appendChild(b);
     }
   }
   renderShipButtons();
 
-  // Left-side weapon switcher buttons
   function buildWeaponDock() {
     if (!weaponDock) return;
     weaponDock.innerHTML = '';
@@ -141,11 +161,8 @@ export function startArcade(doc = document, win = window) {
       b.innerHTML = `${WEAPON_ICONS[id] || ''}<span class="wep-meta"><strong>${wt.short}</strong><span>${wt.key}</span></span>`;
       b.setAttribute('aria-label', `Přepnout na ${wt.name}`);
       b.addEventListener('pointerdown', (e) => {
-        e.stopPropagation();
-        audio.unlock();
-        audio.gem(5);
-        sim.setWeaponType(id);
-        syncWeaponDock();
+        e.stopPropagation(); audio.unlock(); audio.gem(5); career.vibrate(8);
+        sim.setWeaponType(id); syncWeaponDock();
       });
       weaponDock.appendChild(b);
     }
@@ -160,6 +177,32 @@ export function startArcade(doc = document, win = window) {
     }
   }
 
+  function renderHangar() {
+    const cd = career.getData();
+    const st = sim.state;
+    if (careerStatsEl) {
+      careerStatsEl.textContent = `Her: ${cd.runs} · Zničeno: ${st.totalKills} · Odznaky: ${cd.badges.length}/${BADGE_DEFS.length}`;
+    }
+    if (badgeGrid) {
+      const have = new Set(cd.badges);
+      badgeGrid.innerHTML = BADGE_DEFS.map((b) =>
+        `<div class="badge-item${have.has(b.id) ? ' unlocked' : ''}"><strong>${b.title}</strong><span>${b.desc}</span></div>`
+      ).join('');
+    }
+    if (btnHaptics) btnHaptics.textContent = `Vibrace: ${career.isHapticsOn() ? 'Zap' : 'Vyp'}`;
+    if (btnTouchOffset) btnTouchOffset.textContent = `Posun nad prstem: ${career.isTouchOffsetOn() ? 'Zap' : 'Vyp'}`;
+  }
+
+  function openHangar() { renderHangar(); hangarModal?.classList.remove('hidden'); }
+  function closeHangar() { hangarModal?.classList.add('hidden'); }
+
+  el('btn-hangar')?.addEventListener('click', openHangar);
+  el('btn-hangar-pause')?.addEventListener('click', openHangar);
+  el('btn-hangar-close')?.addEventListener('click', closeHangar);
+  hangarModal?.addEventListener('click', (e) => { if (e.target === hangarModal) closeHangar(); });
+  btnHaptics?.addEventListener('click', () => { career.toggleHaptics(); career.vibrate(15); renderHangar(); });
+  btnTouchOffset?.addEventListener('click', () => { career.toggleTouchOffset(); renderHangar(); });
+
   function renderUpgradeCards() {
     if (!upgradeList || !sim.state.pendingUpgrades) return;
     upgradeList.innerHTML = '';
@@ -169,12 +212,12 @@ export function startArcade(doc = document, win = window) {
       b.className = 'upg-card';
       b.style.setProperty('--ucol', up.color);
       b.innerHTML = `<strong>${idx + 1}. ${up.title}</strong><span>${up.desc}</span>`;
-      b.addEventListener('click', () => { audio.unlock(); sim.chooseUpgrade(up.id); syncUi(true); });
+      b.addEventListener('click', () => { audio.unlock(); career.vibrate(18); sim.chooseUpgrade(up.id); syncUi(true); });
       upgradeList.appendChild(b);
     });
   }
 
-  el('btn-play')?.addEventListener('click', () => { audio.unlock(); sim.startGame(); syncUi(true); });
+  el('btn-play')?.addEventListener('click', () => { audio.unlock(); career.vibrate(15); sim.startGame(); syncUi(true); });
   el('btn-resume')?.addEventListener('click', () => { sim.resume(); syncUi(true); });
   el('btn-restart-pause')?.addEventListener('click', () => { sim.restart(); syncUi(true); });
   el('btn-menu-pause')?.addEventListener('click', () => { sim.toTitle(); renderShipButtons(); syncUi(true); });
@@ -188,15 +231,15 @@ export function startArcade(doc = document, win = window) {
   });
   btnMissile?.addEventListener('pointerdown', (e) => {
     e.stopPropagation(); audio.unlock();
-    if (sim.state.mode === 'playing') input.triggerMissile();
+    if (sim.state.mode === 'playing') { input.triggerMissile(); career.vibrate(16); }
   });
   btnEmp?.addEventListener('pointerdown', (e) => {
     e.stopPropagation(); audio.unlock();
-    if (sim.state.mode === 'playing') input.triggerEmp();
+    if (sim.state.mode === 'playing') { input.triggerEmp(); career.vibrate(32); }
   });
   btnDash?.addEventListener('pointerdown', (e) => {
     e.stopPropagation(); audio.unlock();
-    if (sim.state.mode === 'playing') input.triggerDash();
+    if (sim.state.mode === 'playing') { input.triggerDash(); career.vibrate(12); }
   });
 
   win.addEventListener('resize', resize);
@@ -204,6 +247,19 @@ export function startArcade(doc = document, win = window) {
 
   let lastMode = '';
   let lastHudTick = 0;
+
+  function renderHpPips(sh) {
+    if (!hpPips) return;
+    let html = '';
+    for (let i = 0; i < sh.maxHp; i++) {
+      const cls = i < sh.hp ? (sh.hp <= 1 ? 'pip hp low' : 'pip hp on') : 'pip hp';
+      html += `<span class="${cls}"></span>`;
+    }
+    for (let i = 0; i < sh.maxShield; i++) {
+      html += `<span class="pip sh${i < sh.shield ? ' on' : ''}"></span>`;
+    }
+    hpPips.innerHTML = html;
+  }
 
   function syncUi(force = false) {
     const st = sim.state;
@@ -220,6 +276,7 @@ export function startArcade(doc = document, win = window) {
       if (st.mode === 'levelup') renderUpgradeCards();
       if (titleBest) titleBest.textContent = `Rekord ${st.best.toLocaleString('cs-CZ')} · Nejlepší vlna ${st.bestWave}`;
       if (st.mode === 'gameover') {
+        if (modeChanged) career.recordGameEnd(st);
         el('ov-score').textContent = st.score.toLocaleString('cs-CZ');
         el('ov-best').textContent = st.best.toLocaleString('cs-CZ');
         el('ov-wave').textContent = `${st.wave}`;
@@ -239,9 +296,12 @@ export function startArcade(doc = document, win = window) {
       const sh = st.ship;
       if (hudScore) hudScore.textContent = st.score.toLocaleString('cs-CZ');
       if (hudCombo) { hudCombo.textContent = `×${st.combo}`; hudCombo.classList.toggle('hot', st.combo >= 3); }
+      if (comboFill) comboFill.style.width = st.combo > 1 ? `${Math.max(0, Math.round((st.comboTimer / COMBO_DURATION) * 100))}%` : '0%';
       if (hudWave) hudWave.textContent = `Vlna ${st.wave} · ${SECTORS[st.sectorIdx].name}`;
+      if (waveFill) waveFill.style.width = `${Math.round((st.boss ? 1 : (st.waveProgress || 0)) * 100)}%`;
       if (hudBest) hudBest.textContent = `Rekord ${st.best.toLocaleString('cs-CZ')}`;
       if (hudHp) hudHp.textContent = `Trup ${sh.hp}/${sh.maxHp} · Štít ${sh.shield}`;
+      renderHpPips(sh);
       const wt = WEAPON_TYPES[sh.weaponType] || WEAPON_TYPES.plasma;
       if (hudWeapon) hudWeapon.textContent = `${wt.name} Lv ${sh.weaponLevel}${sh.overchargeTimer > 0 ? ' · Přetížení' : ''}`;
       if (xpFill) xpFill.style.width = `${Math.min(100, Math.round((st.xp / Math.max(1, st.xpNext)) * 100))}%`;
@@ -323,7 +383,13 @@ export function startArcade(doc = document, win = window) {
       sim.step(DT, input.read());
       const speedMul = sim.state.ship.overchargeTimer > 0 ? 2.6 : sim.state.boss ? 0.85 : 1 + sim.state.wave * 0.08;
       updateBackdrop(backdrop, DT, speedMul, VIRTUAL_H);
-      for (const ev of sim.drainEvents()) audio.playEvent(ev);
+      for (const ev of sim.drainEvents()) {
+        audio.playEvent(ev);
+        if (ev.type === 'playerHit') career.vibrate(ev.shielded ? 22 : [35, 25, 45]);
+        else if (ev.type === 'bossBoom') career.vibrate([40, 30, 50, 30, 80]);
+        else if (ev.type === 'levelUp') career.vibrate([18, 25, 28]);
+      }
+      if (sim.state.mode === 'playing') career.evaluate(sim.state, showBadgeToast);
     }
   }
 
