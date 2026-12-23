@@ -1,10 +1,10 @@
 {
-  "id": "/",
+  "id": "./",
   "name": "Rakeťák — Orbitální úder",
   "short_name": "Rakeťák",
-  "description": "Rychlá vesmírná arkáda s 8 levely, 6 bossy, 4 typy zbraní, naváděnými raketami, EMP vlnou a postupným vylepšováním.",
-  "start_url": "/",
-  "scope": "/",
+  "description": "Rychlá vesmírná arkáda se 16 sektory, 8 bossy, 4 loděmi, 4 typy zbraní, naváděnými raketami, EMP vlnou a 15 vylepšeními.",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "theme_color": "#040814",
@@ -13,25 +13,25 @@
   "categories": ["games", "arcade"],
   "icons": [
     {
-      "src": "/icons/pwa-192.png",
+      "src": "./icons/pwa-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/pwa-512.png",
+      "src": "./icons/pwa-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/pwa-maskable-512.png",
+      "src": "./icons/pwa-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/icons/icon.svg",
+      "src": "./icons/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"

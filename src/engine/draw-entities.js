@@ -107,8 +107,8 @@ export function drawAsteroid(ctx, a, sectorIdx) {
 export function drawPlayerShip(ctx, s, time, sprites) {
   if (s.invuln > 0 && Math.floor(s.invuln * 18) % 2 === 0) return;
 
-  // Orbiting wing pods at weapon level 4+
-  if (s.weaponLevel >= 4) {
+  // Orbiting wing pods (weapon level 4+ or pod upgrade)
+  if ((s.podLevel || 0) > 0 || s.weaponLevel >= 4) {
     const podOff = 38 + Math.sin(time * 4.5) * 4;
     const podY = s.y + 4 + Math.cos(time * 4.5) * 4;
     for (const side of [-1, 1]) {
@@ -116,11 +116,9 @@ export function drawPlayerShip(ctx, s, time, sprites) {
       sprites.drawGlow(ctx, px, podY, 16, '#62f5ff', 0.45);
       ctx.save();
       ctx.translate(px, podY);
-      ctx.fillStyle = '#dffaff';
-      ctx.strokeStyle = '#3cc8ff';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(0, -10); ctx.lineTo(6, 6); ctx.lineTo(0, 3); ctx.lineTo(-6, 6); ctx.closePath();
+      ctx.fillStyle = '#48c6ff'; ctx.fillRect(-1.5, 4, 3, 4.5 + Math.sin(time * 42) * 1.5);
+      ctx.fillStyle = '#dffaff'; ctx.strokeStyle = '#3cc8ff'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(6, 6); ctx.lineTo(0, 3); ctx.lineTo(-6, 6); ctx.closePath();
       ctx.fill(); ctx.stroke();
       ctx.restore();
     }
@@ -186,6 +184,11 @@ export function drawPlayerShip(ctx, s, time, sprites) {
     ctx.lineTo(-10, 10);
     ctx.lineTo(-w - 2, 14);
     ctx.lineTo(-6, -6);
+  } else if (s.id === 'spektra') {
+    ctx.moveTo(0, -26); ctx.lineTo(7, -8); ctx.lineTo(w - 2, -16);
+    ctx.lineTo(w, 8); ctx.lineTo(11, 14); ctx.lineTo(5, 19);
+    ctx.lineTo(-5, 19); ctx.lineTo(-11, 14); ctx.lineTo(-w, 8);
+    ctx.lineTo(-w + 2, -16); ctx.lineTo(-7, -8);
   } else {
     ctx.moveTo(0, -25);
     ctx.lineTo(8, -6);
@@ -300,78 +303,70 @@ export function drawPlayerShip(ctx, s, time, sprites) {
 }
 
 export function drawEnemy(ctx, e, time, sprites) {
-  ctx.save();
-  ctx.translate(e.x, e.y);
-
+  ctx.save(); ctx.translate(e.x, e.y);
+  if (e.elite) {
+    ctx.strokeStyle = 'rgba(255, 214, 92, 0.72)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, e.r + 7 + Math.sin(time * 9) * 2, 0, Math.PI * 2); ctx.stroke();
+  }
+  const jet = 7 + Math.sin(time * 44 + e.id) * 3;
   if (e.kind === 'drone') {
-    ctx.fillStyle = e.flash > 0 ? '#ffffff' : '#d94d5b';
-    ctx.strokeStyle = e.flash > 0 ? '#ffffff' : '#ffbbc2';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(0, 18); ctx.lineTo(18, -6); ctx.lineTo(8, -15); ctx.lineTo(0, -8); ctx.lineTo(-8, -15); ctx.lineTo(-18, -6);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ff8833';
+    ctx.beginPath(); ctx.moveTo(-4, -12); ctx.lineTo(4, -12); ctx.lineTo(0, -12 - jet); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = e.flash > 0 ? '#ffffff' : '#d94d5b'; ctx.strokeStyle = e.flash > 0 ? '#ffffff' : '#ffbbc2'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(0, 18); ctx.lineTo(18, -6); ctx.lineTo(8, -15); ctx.lineTo(0, -8); ctx.lineTo(-8, -15); ctx.lineTo(-18, -6);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
     sprites.drawGlow(ctx, 0, -4, 10, '#ff8040', 0.65);
-    ctx.fillStyle = '#fff0d0';
-    ctx.beginPath(); ctx.arc(0, 3, 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff0d0'; ctx.beginPath(); ctx.arc(0, 3, 3.2, 0, Math.PI * 2); ctx.fill();
   } else if (e.kind === 'mine') {
     ctx.rotate(e.rot);
     const glow = 0.45 + Math.sin(e.pulse) * 0.35;
-    sprites.drawGlow(ctx, 0, 0, 22, '#ff3b5c', glow * 0.7);
-    ctx.fillStyle = e.flash > 0 ? '#ffffff' : '#3a2c38';
-    ctx.strokeStyle = '#ff6b7f';
-    ctx.lineWidth = 1.6;
+    sprites.drawGlow(ctx, 0, 0, 22, '#ff3b5c', glow * 0.72);
+    ctx.strokeStyle = `rgba(255, 80, 110, ${glow * 0.45})`; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(0, 0, e.r + 7 + Math.sin(e.pulse) * 2, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = e.flash > 0 ? '#ffffff' : '#3a2c38'; ctx.strokeStyle = '#ff6b7f'; ctx.lineWidth = 1.6;
     ctx.beginPath();
     for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const rOut = e.r + 5;
-      const rIn = e.r - 3;
-      const aMid = a + Math.PI / 8;
-      if (i === 0) ctx.moveTo(Math.cos(a) * rOut, Math.sin(a) * rOut);
-      else ctx.lineTo(Math.cos(a) * rOut, Math.sin(a) * rOut);
+      const a = (i / 8) * Math.PI * 2; const rOut = e.r + 5; const rIn = e.r - 3; const aMid = a + Math.PI / 8;
+      if (i === 0) ctx.moveTo(Math.cos(a) * rOut, Math.sin(a) * rOut); else ctx.lineTo(Math.cos(a) * rOut, Math.sin(a) * rOut);
       ctx.lineTo(Math.cos(aMid) * rIn, Math.sin(aMid) * rIn);
     }
     ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = `rgba(255,80,105,${0.6 + glow * 0.4})`;
-    ctx.beginPath(); ctx.arc(0, 0, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = `rgba(255,80,105,${0.6 + glow * 0.4})`; ctx.beginPath(); ctx.arc(0, 0, 5.5, 0, Math.PI * 2); ctx.fill();
   } else if (e.kind === 'interceptor') {
     if (e.telegraphTimer > 0) {
-      ctx.save();
-      ctx.strokeStyle = `rgba(255, 92, 168, ${0.45 + Math.sin(time * 32) * 0.35})`;
-      ctx.lineWidth = 1.8;
-      ctx.setLineDash([8, 6]);
-      ctx.beginPath();
-      ctx.moveTo(0, 14);
-      ctx.lineTo(Math.cos(e.aimAngle) * 520, Math.sin(e.aimAngle) * 520);
-      ctx.stroke();
+      ctx.save(); ctx.strokeStyle = `rgba(255, 92, 168, ${0.45 + Math.sin(time * 32) * 0.35})`;
+      ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
+      ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(Math.cos(e.aimAngle) * 520, Math.sin(e.aimAngle) * 520); ctx.stroke();
       ctx.restore();
+      sprites.drawGlow(ctx, 0, 14, 14, '#ff5ca8', 0.85);
     }
-    ctx.fillStyle = e.flash > 0 ? '#ffffff' : '#6c38a8';
-    ctx.strokeStyle = e.flash > 0 ? '#ffffff' : '#e0aaff';
-    ctx.lineWidth = 1.5;
+    ctx.fillStyle = '#c878ff';
+    ctx.beginPath(); ctx.moveTo(-4, -14); ctx.lineTo(4, -14); ctx.lineTo(0, -16 - jet); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = e.flash > 0 ? '#ffffff' : '#6c38a8'; ctx.strokeStyle = e.flash > 0 ? '#ffffff' : '#e0aaff'; ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(0, 22); ctx.lineTo(14, -4); ctx.lineTo(22, -16); ctx.lineTo(6, -12);
     ctx.lineTo(0, -20); ctx.lineTo(-6, -12); ctx.lineTo(-22, -16); ctx.lineTo(-14, -4);
     ctx.closePath(); ctx.fill(); ctx.stroke();
     sprites.drawGlow(ctx, 0, -6, 12, '#c878ff', 0.72);
-    ctx.fillStyle = '#ffe0ff';
-    ctx.beginPath(); ctx.arc(0, 4, 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffe0ff'; ctx.beginPath(); ctx.arc(0, 4, 3.2, 0, Math.PI * 2); ctx.fill();
+    if (e.hp < e.maxHp) {
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(-14, -28, 28, 4);
+      ctx.fillStyle = '#d88aff'; ctx.fillRect(-14, -28, 28 * Math.max(0, e.hp / e.maxHp), 4);
+    }
   } else if (e.kind === 'gunship') {
+    for (const gx of [-18, 18]) {
+      ctx.fillStyle = '#ff6a4f';
+      ctx.beginPath(); ctx.moveTo(gx - 4, -24); ctx.lineTo(gx + 4, -24); ctx.lineTo(gx, -25 - jet); ctx.closePath(); ctx.fill();
+    }
     const g = ctx.createLinearGradient(0, -26, 0, 28);
-    g.addColorStop(0, e.flash > 0 ? '#ffffff' : '#7f4452');
-    g.addColorStop(1, e.flash > 0 ? '#ffffff' : '#361a24');
-    ctx.fillStyle = g;
-    ctx.strokeStyle = '#ffa8b8';
-    ctx.lineWidth = 1.6;
+    g.addColorStop(0, e.flash > 0 ? '#ffffff' : '#7f4452'); g.addColorStop(1, e.flash > 0 ? '#ffffff' : '#361a24');
+    ctx.fillStyle = g; ctx.strokeStyle = '#ffa8b8'; ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.moveTo(0, 28); ctx.lineTo(14, 14); ctx.lineTo(30, 12); ctx.lineTo(32, -16);
     ctx.lineTo(12, -26); ctx.lineTo(-12, -26); ctx.lineTo(-32, -16); ctx.lineTo(-30, 12); ctx.lineTo(-14, 14);
     ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ff6a4f';
-    ctx.fillRect(-16, 12, 6, 10);
-    ctx.fillRect(10, 12, 6, 10);
-    ctx.fillStyle = '#ffd69a';
-    ctx.beginPath(); ctx.arc(0, -2, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ff6a4f'; ctx.fillRect(-16, 12, 6, 10); ctx.fillRect(10, 12, 6, 10);
+    ctx.fillStyle = '#ffd69a'; ctx.beginPath(); ctx.arc(0, -2, 6, 0, Math.PI * 2); ctx.fill();
     if (e.hp < e.maxHp) {
       ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(-22, -36, 44, 5);
       ctx.fillStyle = '#ff6b7f'; ctx.fillRect(-22, -36, 44 * Math.max(0, e.hp / e.maxHp), 5);
@@ -382,19 +377,23 @@ export function drawEnemy(ctx, e, time, sprites) {
 
 export function drawPickupAndGems(ctx, state, time, sprites) {
   for (const g of state.gems) {
-    sprites.drawGlow(ctx, g.x, g.y, g.r * 2.2, g.value >= 60 ? '#ffe066' : '#66f0ff', 0.55);
-    ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(time * 2.6 + g.x * 0.05);
-    ctx.fillStyle = g.value >= 60 ? '#fff099' : '#c8faff';
-    ctx.strokeStyle = g.value >= 60 ? '#ffb700' : '#28d8f0';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(0, -g.r); ctx.lineTo(g.r * 0.72, 0); ctx.lineTo(0, g.r); ctx.lineTo(-g.r * 0.72, 0);
-    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    const hi = g.value >= 60;
+    sprites.drawGlow(ctx, g.x, g.y, g.r * 2.3, hi ? '#ffe066' : '#66f0ff', 0.58);
+    ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(time * 2.8 + g.x * 0.05);
+    ctx.fillStyle = hi ? '#fff099' : '#c8faff'; ctx.strokeStyle = hi ? '#ffb700' : '#28d8f0'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(0, -g.r); ctx.lineTo(g.r * 0.72, 0); ctx.lineTo(0, g.r); ctx.lineTo(-g.r * 0.72, 0);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (hi) { ctx.fillStyle = '#ffffff'; ctx.fillRect(-1, -g.r * 1.25, 2, g.r * 2.5); ctx.fillRect(-g.r * 1.25, -1, g.r * 2.5, 2); }
+    ctx.restore();
   }
   for (const p of state.pickups) {
     const py = p.y + Math.sin(time * 5 + p.x) * 2.5;
-    sprites.drawGlow(ctx, p.x, py, 28, p.color, 0.5);
+    sprites.drawGlow(ctx, p.x, py, 28, p.color, 0.52);
     ctx.save(); ctx.translate(p.x, py);
+    ctx.save(); ctx.rotate(time * 2.2);
+    ctx.strokeStyle = p.color; ctx.lineWidth = 1.2; ctx.setLineDash([5, 5]);
+    ctx.beginPath(); ctx.arc(0, 0, p.r + 5, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
     ctx.fillStyle = p.bg; ctx.strokeStyle = p.color; ctx.lineWidth = 2.2;
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
@@ -408,4 +407,3 @@ export function drawPickupAndGems(ctx, state, time, sprites) {
     ctx.restore();
   }
 }
-

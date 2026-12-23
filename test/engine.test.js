@@ -8,7 +8,7 @@ import { renderWorld } from '../src/engine/renderer.js';
 import { createBackdrop } from '../src/engine/backgrounds.js';
 import { createSpriteBank } from '../src/engine/sprites.js';
 import { createBoss } from '../src/engine/bosses.js';
-import { DT } from '../src/engine/constants.js';
+import { DT, SECTORS } from '../src/engine/constants.js';
 
 const stubCtx = () => {
   const grad = { addColorStop() {} };
@@ -34,7 +34,7 @@ test('every source file stays strictly <= 420 lines', () => {
   }
 });
 
-test('ship selection changes stats and startGame resets cleanly', () => {
+test('ship selection changes stats, difficulties apply, and startGame resets cleanly', () => {
   const sim = createSimulation({ seed: 7 });
   assert.equal(sim.state.mode, 'title');
   sim.selectShip('titan');
@@ -42,6 +42,11 @@ test('ship selection changes stats and startGame resets cleanly', () => {
   assert.equal(sim.state.ship.maxShield, 2);
   sim.selectShip('fantom');
   assert.equal(sim.state.ship.maxHp, 3);
+  sim.selectShip('spektra');
+  assert.equal(sim.state.ship.weaponType, 'ion');
+  sim.setDifficulty('cadet');
+  assert.equal(sim.state.ship.maxShield, 3);
+  sim.setDifficulty('arcade');
   sim.startGame();
   assert.equal(sim.state.mode, 'playing');
   assert.equal(sim.state.score, 0);
@@ -143,14 +148,17 @@ test('all 4 weapon types fire distinct projectiles and cycle cleanly', () => {
   assert.equal(sim.state.ship.weaponType, 'plasma');
 });
 
-test('all 6 boss archetypes create and render without error', () => {
+test('all 8 boss archetypes and 16 sectors create and render without error', () => {
+  assert.equal(SECTORS.length, 16);
   const sim = createSimulation({ seed: 12, worldW: 640 });
   const bd = createBackdrop(640, 720, 42);
   const sp = createSpriteBank();
   sim.startGame();
-  for (let tier = 0; tier < 6; tier++) {
+  for (let tier = 0; tier < 8; tier++) {
+    sim.state.sectorIdx = (tier * 2) % SECTORS.length;
     const b = createBoss(tier, 640);
     b.entering = false;
+    b.phase = 2;
     sim.state.boss = b;
     assert.doesNotThrow(() => renderWorld(stubCtx(), sim, bd, sp, 1280, 720));
   }
@@ -226,7 +234,7 @@ test('volatile asteroid triggers chain blast and interceptor telegraphs before f
 
 test('PWA manifest, service worker, and icons exist and are valid', () => {
   const mf = JSON.parse(readFileSync('manifest.webmanifest', 'utf8'));
-  assert.equal(mf.id, '/');
+  assert.ok(mf.id === '/' || mf.id === './');
   assert.equal(mf.display, 'standalone');
   assert.ok(mf.short_name.length <= 12);
   assert.ok(mf.icons.some((i) => i.sizes === '192x192' && i.purpose === 'any'));
@@ -234,4 +242,19 @@ test('PWA manifest, service worker, and icons exist and are valid', () => {
   assert.ok(mf.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'));
   const sw = readFileSync('sw.js', 'utf8');
   assert.ok(sw.includes('SKIP_WAITING'));
+  assert.ok(sw.includes('STATIC_VERSION'));
+});
+
+test('new upgrades dashnova, salvo, overdrive, regen, vampir apply cleanly', () => {
+  const sim = createSimulation({ seed: 31 });
+  sim.startGame();
+  sim.chooseUpgrade('dashnova');
+  sim.chooseUpgrade('salvo');
+  sim.chooseUpgrade('overdrive');
+  sim.chooseUpgrade('regen');
+  sim.chooseUpgrade('vampir');
+  sim.state.enemyBullets.push({ x: sim.state.ship.x + 20, y: sim.state.ship.y, vx: 0, vy: 50, r: 5, color: '#f00', kind: 'orb', life: 2 });
+  sim.step(DT, { dx: 1, dy: 0, fire: false, dash: true, missile: true });
+  assert.equal(sim.state.enemyBullets.length, 0);
+  assert.equal(sim.state.missiles.length, 3);
 });

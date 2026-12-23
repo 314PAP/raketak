@@ -102,11 +102,11 @@ export function launchMissileSalvo(state, fx, emit) {
   const s = state.ship;
   if (s.missiles <= 0 || s.missileCooldown > 0) return false;
   s.missiles--;
-  s.missileCooldown = 0.38;
-  const count = s.weaponLevel >= 4 ? 3 : 2;
+  s.missileCooldown = 0.38 * (s.missileCdMul || 1);
+  const count = (s.weaponLevel >= 4 ? 3 : 2) + (s.missileSalvoBonus || 0);
   const dmg = (96 + s.weaponLevel * 14) * (s.missileDmgMul || 1);
   for (let i = 0; i < count; i++) {
-    const side = count === 2 ? (i === 0 ? -1 : 1) : (i - 1);
+    const side = count === 1 ? 0 : (i / (count - 1) - 0.5) * 2;
     state.missiles.push(createMissile(s.x + side * 18, s.y - 10, side * 150, -265 - Math.abs(side) * 15, dmg));
   }
   addShake(fx, 4.5, state.reducedMotion);

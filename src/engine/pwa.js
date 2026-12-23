@@ -122,7 +122,7 @@ export function initPwa(doc = document, win = window) {
     });
 
     win.addEventListener('load', () => {
-      win.navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+      win.navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
         .then((reg) => {
           regRef = reg;
           if (reg.waiting && win.navigator.serviceWorker.controller) {

@@ -45,6 +45,11 @@ export const UPGRADE_POOL = [
   { id: 'magnet', title: 'Silný magnet', desc: '+45 % dosah sběru krystalů', color: '#62f5e6' },
   { id: 'pods', title: 'Doprovodné drony', desc: 'Přidá nebo posílí boční drony', color: '#88f5ff' },
   { id: 'crit', title: 'Přesné jádro', desc: '+12 % šance na kritický zásah (×2)', color: '#ff6e9c' },
+  { id: 'overdrive', title: 'Hyper jádro', desc: '+35 % rychlejší nabíjení Overdrive a +2 s trvání', color: '#fff27a' },
+  { id: 'dashnova', title: 'Fázový výboj', desc: 'Úhyb vyvolá rázovou vlnu, která ničí střely', color: '#62f5e6' },
+  { id: 'regen', title: 'Nano-reaktor', desc: '+45 % rychlejší obnova štítu a plné dobití', color: '#7ce0ff' },
+  { id: 'vampir', title: 'Sběrač energie', desc: '+25 % XP ze všech cílů a obnova štítu za sérii', color: '#a8ff78' },
+  { id: 'salvo', title: 'Křídelní salva', desc: '+1 raketa v salvě a rychlejší přebíjení', color: '#ff9654' },
 ];
 
 export const CHALLENGE_DEFS = [
@@ -71,12 +76,24 @@ export const SHIPS = {
   fantom: {
     id: 'fantom', name: 'Fantom', role: 'Rychlý lovec',
     speed: 545, maxHp: 3, maxShield: 1, fireRateMul: 1.24, magnetR: 175,
-    startMissiles: 4, startEmp: 3,
+    startMissiles: 4, startEmp: 3, startWeapon: 'plasma',
     hullTop: '#dffef6', hullBottom: '#2d8c80', accent: '#34e8be', flame: '#42f5cc', wingSpan: 22,
+  },
+  spektra: {
+    id: 'spektra', name: 'Spektra', role: 'Iontový korzár',
+    speed: 490, maxHp: 4, maxShield: 2, fireRateMul: 1.12, magnetR: 155,
+    startMissiles: 5, startEmp: 2, startWeapon: 'ion',
+    hullTop: '#f3e8ff', hullBottom: '#6f32b8', accent: '#c48eff', flame: '#d8a8ff', wingSpan: 23,
   },
 };
 
-export const SHIP_ORDER = ['valkyra', 'titan', 'fantom'];
+export const SHIP_ORDER = ['valkyra', 'titan', 'fantom', 'spektra'];
+
+export const DIFFICULTIES = {
+  cadet: { id: 'cadet', name: 'Kadet', enemyMul: 0.82, scoreMul: 0.9, extraShield: 1 },
+  arcade: { id: 'arcade', name: 'Arkáda', enemyMul: 1.0, scoreMul: 1.0, extraShield: 0 },
+  veteran: { id: 'veteran', name: 'Veterán', enemyMul: 1.28, scoreMul: 1.35, extraShield: 0 },
+};
 
 export const SECTORS = [
   {
@@ -143,6 +160,70 @@ export const SECTORS = [
     ringColor: 'rgba(255, 200, 120, 0.30)',
     rockBase: '#5d5c66', rockShade: '#232229', rockRim: '#cfd0dc', oreGlow: '#ff5c8a',
   },
+  {
+    name: 'Smaragdová propast',
+    bgTop: '#03120b', bgBottom: '#0a2b1d',
+    nebulaA: 'rgba(54, 232, 148, 0.22)', nebulaB: 'rgba(24, 168, 122, 0.15)',
+    planetA: '#1d6b4c', planetB: '#071d14', planetRim: '#78ffb8',
+    ringColor: 'rgba(110, 255, 180, 0.28)',
+    rockBase: '#4c6b5d', rockShade: '#1d3028', rockRim: '#9be0be', oreGlow: '#64ff9e',
+  },
+  {
+    name: 'Plazmová bouře',
+    bgTop: '#140418', bgBottom: '#320a3a',
+    nebulaA: 'rgba(255, 72, 210, 0.24)', nebulaB: 'rgba(66, 228, 255, 0.18)',
+    planetA: '#7a266e', planetB: '#220822', planetRim: '#ff88ea',
+    ringColor: 'rgba(255, 130, 235, 0.32)',
+    rockBase: '#6f5475', rockShade: '#2d1c33', rockRim: '#dca8e8', oreGlow: '#42f5ff',
+  },
+  {
+    name: 'Kosmický hřbitov',
+    bgTop: '#0a0c12', bgBottom: '#1c2130',
+    nebulaA: 'rgba(138, 164, 204, 0.18)', nebulaB: 'rgba(255, 164, 72, 0.14)',
+    planetA: '#4a5366', planetB: '#161922', planetRim: '#c8d6eb',
+    ringColor: 'rgba(180, 198, 225, 0.24)',
+    rockBase: '#646975', rockShade: '#282b33', rockRim: '#b8c0cf', oreGlow: '#ffae42',
+  },
+  {
+    name: 'Nekonečná singularita',
+    bgTop: '#04020a', bgBottom: '#19082b',
+    nebulaA: 'rgba(255, 204, 72, 0.20)', nebulaB: 'rgba(164, 92, 255, 0.20)',
+    planetA: '#3d245c', planetB: '#080312', planetRim: '#ffe078',
+    ringColor: 'rgba(255, 212, 98, 0.36)',
+    rockBase: '#5d5070', rockShade: '#20182b', rockRim: '#d9c4f2', oreGlow: '#ffd866',
+  },
+  {
+    name: 'Křišťálový pás',
+    bgTop: '#04121b', bgBottom: '#0d2c42',
+    nebulaA: 'rgba(116, 232, 255, 0.22)', nebulaB: 'rgba(184, 218, 255, 0.16)',
+    planetA: '#387ea8', planetB: '#0b2236', planetRim: '#c6f6ff',
+    ringColor: 'rgba(188, 244, 255, 0.34)',
+    rockBase: '#638096', rockShade: '#263847', rockRim: '#ccf2ff', oreGlow: '#8af7ff',
+  },
+  {
+    name: 'Magmatický prstenec',
+    bgTop: '#160504', bgBottom: '#38100a',
+    nebulaA: 'rgba(255, 92, 38, 0.24)', nebulaB: 'rgba(255, 178, 56, 0.16)',
+    planetA: '#a8341c', planetB: '#260804', planetRim: '#ff9248',
+    ringColor: 'rgba(255, 140, 68, 0.32)',
+    rockBase: '#704940', rockShade: '#2b1612', rockRim: '#e0a288', oreGlow: '#ff7a38',
+  },
+  {
+    name: 'Kvantový oceán',
+    bgTop: '#03081a', bgBottom: '#0a1f47',
+    nebulaA: 'rgba(56, 148, 255, 0.22)', nebulaB: 'rgba(46, 240, 198, 0.18)',
+    planetA: '#24589e', planetB: '#071530', planetRim: '#68e2ff',
+    ringColor: 'rgba(92, 224, 255, 0.32)',
+    rockBase: '#4f6b8f', rockShade: '#1c2b42', rockRim: '#a8d4ff', oreGlow: '#52ffd8',
+  },
+  {
+    name: 'Astrální trůn',
+    bgTop: '#110d05', bgBottom: '#2b200c',
+    nebulaA: 'rgba(255, 224, 128, 0.22)', nebulaB: 'rgba(255, 250, 210, 0.15)',
+    planetA: '#a88a46', planetB: '#261d0a', planetRim: '#fff4b8',
+    ringColor: 'rgba(255, 236, 156, 0.36)',
+    rockBase: '#7a7058', rockShade: '#30291c', rockRim: '#f0e2b6', oreGlow: '#ffe878',
+  },
 ];
 
 export const PICKUP_TYPES = {
@@ -161,4 +242,6 @@ export const BOSS_ARCHETYPES = [
   { id: 'solar', name: 'Solární Titán', color: '#ffb830', accent: '#fff299', baseHp: 1380 },
   { id: 'cryo', name: 'Mrazivý Leviatan', color: '#58c8ff', accent: '#e0f8ff', baseHp: 1680 },
   { id: 'omega', name: 'Omega Jádro', color: '#ff4e88', accent: '#ffe07a', baseHp: 2050 },
+  { id: 'hydra', name: 'Kvantová Hydra', color: '#4ef09c', accent: '#a8ffda', baseHp: 2420 },
+  { id: 'singularity', name: 'Pán Singularity', color: '#ffce48', accent: '#c478ff', baseHp: 2950 },
 ];

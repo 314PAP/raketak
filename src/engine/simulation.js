@@ -1,6 +1,6 @@
 import {
   DT, VIRTUAL_H, MIN_VIRTUAL_W, MAX_VIRTUAL_W, COMBO_DURATION, MAX_COMBO,
-  SHIPS, SECTORS, WEAPON_TYPES, WEAPON_ORDER, mulberry32, clamp,
+  SHIPS, DIFFICULTIES, SECTORS, WEAPON_TYPES, WEAPON_ORDER, mulberry32, clamp,
 } from './constants.js';
 import { createFx, resetFx, addText, updateFx } from './particles.js';
 import { createWaveDirector, resetWaveDirector, updateWaveDirector, WAVE_DURATION } from './waves.js';
@@ -34,6 +34,7 @@ export function createSimulation({ seed = 1337, storage = null, worldW = 540, re
     overdrive: 0, challenge: null,
     combo: 1, maxCombo: 1, comboTimer: 0,
     selectedShip: saved.shipId,
+    difficulty: saved.difficulty || 'arcade',
     banner: null, bossWarning: 0, boss: null, ship: null,
     asteroids: [], enemies: [], bullets: [], missiles: [],
     enemyBullets: [], gems: [], pickups: [], ghosts: [],
@@ -41,14 +42,18 @@ export function createSimulation({ seed = 1337, storage = null, worldW = 540, re
 
   function makeShip(shipId) {
     const sp = SHIPS[shipId] || SHIPS.valkyra;
+    const diff = DIFFICULTIES[state.difficulty] || DIFFICULTIES.arcade;
+    const maxShield = sp.maxShield + (diff.extraShield || 0);
     return {
       id: sp.id, name: sp.name, hullTop: sp.hullTop, hullBottom: sp.hullBottom,
       accent: sp.accent, flame: sp.flame, wingSpan: sp.wingSpan,
       speed: sp.speed, fireRateMul: sp.fireRateMul, magnetR: sp.magnetR,
       dmgMul: 1, missileDmgMul: 1, empRank: 0, podLevel: 0, critChance: 0.14,
-      weaponType: 'plasma',
+      odGainMul: 1, odDurBonus: 0, dashNova: 0, shieldRegenMul: 1, xpMul: 1,
+      missileSalvoBonus: 0, missileCdMul: 1,
+      weaponType: sp.startWeapon || 'plasma',
       x: state.worldW / 2, y: state.worldH - 108, r: 14, bank: 0,
-      hp: sp.maxHp, maxHp: sp.maxHp, shield: sp.maxShield, maxShield: sp.maxShield,
+      hp: sp.maxHp, maxHp: sp.maxHp, shield: maxShield, maxShield,
       shieldRegen: 0, weaponLevel: 1, missiles: sp.startMissiles, emp: sp.startEmp,
       fireTimer: 0, missileCooldown: 0, empCooldown: 0, overchargeTimer: 0,
       dashTimer: 0, dashCooldown: 0, dashVx: 0, dashVy: 0,
@@ -61,7 +66,8 @@ export function createSimulation({ seed = 1337, storage = null, worldW = 540, re
   }
 
   function awardScore(base, x, y, labelColor = '#ffe999') {
-    const pts = Math.round(base * state.combo);
+    const diffMul = (DIFFICULTIES[state.difficulty] || DIFFICULTIES.arcade).scoreMul;
+    const pts = Math.round(base * state.combo * diffMul);
     state.score += pts;
     if (x !== undefined && pts >= 40) addText(fx, x, y, `+${pts}`, labelColor, pts >= 400 ? 20 : 15, 0.72);
     if (state.score > state.best) state.best = state.score;
@@ -156,7 +162,7 @@ export function createSimulation({ seed = 1337, storage = null, worldW = 540, re
 
     if (!isTitle && s.shield < s.maxShield) {
       s.shieldRegen += dt;
-      if (s.shieldRegen >= 22) { s.shieldRegen = 0; s.shield++; addText(fx, s.x, s.y - 34, 'ŠTÍT NABIT', '#7ce0ff', 15, 0.9); }
+      if (s.shieldRegen >= 22 / (s.shieldRegenMul || 1)) { s.shieldRegen = 0; s.shield++; addText(fx, s.x, s.y - 34, 'ŠTÍT NABIT', '#7ce0ff', 15, 0.9); }
     }
 
     s.fireTimer -= dt;
@@ -197,6 +203,7 @@ export function createSimulation({ seed = 1337, storage = null, worldW = 540, re
     setWorldWidth(w) { state.worldW = clamp(w, MIN_VIRTUAL_W, MAX_VIRTUAL_W); if (state.ship) state.ship.x = clamp(state.ship.x, 26, state.worldW - 26); },
     setReducedMotion(v) { state.reducedMotion = Boolean(v); },
     selectShip(id) { if (!SHIPS[id]) return; state.selectedShip = id; state.ship = makeShip(id); persist(); },
+    setDifficulty(id) { if (!DIFFICULTIES[id]) return; state.difficulty = id; state.ship = makeShip(state.selectedShip); persist(); },
     setWeaponType(type) {
       if (!WEAPON_TYPES[type] || !state.ship) return;
       state.ship.weaponType = type;

@@ -69,7 +69,7 @@ export function updateBackdrop(bd, dt, speedMul = 1, worldH = 720) {
   }
 }
 
-export function drawBackdrop(ctx, bd, worldW, worldH, sectorIdx, overcharge = false, bossActive = false) {
+export function drawBackdrop(ctx, bd, worldW, worldH, sectorIdx, overcharge = false, bossActive = false, combo = 1) {
   const sec = SECTORS[sectorIdx % SECTORS.length];
 
   // Deep sky gradient
@@ -107,7 +107,7 @@ export function drawBackdrop(ctx, bd, worldW, worldH, sectorIdx, overcharge = fa
   const pr = bd.planetR;
   ctx.save();
   ctx.translate(px, py);
-  ctx.rotate(-0.28);
+  ctx.rotate(sectorIdx % 2 === 0 ? -0.28 : 0.22);
 
   // Back half of planetary ring
   ctx.strokeStyle = sec.ringColor;
@@ -126,12 +126,12 @@ export function drawBackdrop(ctx, bd, worldW, worldH, sectorIdx, overcharge = fa
   ctx.arc(0, 0, pr, 0, Math.PI * 2);
   ctx.fill();
 
-  // Subtle latitude bands
+  // Subtle latitude bands & atmospheric sheen
   ctx.save();
   ctx.beginPath();
   ctx.arc(0, 0, pr, 0, Math.PI * 2);
   ctx.clip();
-  ctx.fillStyle = 'rgba(255,255,255,0.035)';
+  ctx.fillStyle = 'rgba(255,255,255,0.04)';
   ctx.fillRect(-pr, -pr * 0.48, pr * 2, 16);
   ctx.fillRect(-pr, -pr * 0.1, pr * 2, 24);
   ctx.fillRect(-pr, pr * 0.32, pr * 2, 12);
@@ -139,33 +139,45 @@ export function drawBackdrop(ctx, bd, worldW, worldH, sectorIdx, overcharge = fa
 
   // Atmospheric rim highlight
   ctx.strokeStyle = sec.planetRim;
-  ctx.globalAlpha = 0.28;
-  ctx.lineWidth = 3;
+  ctx.globalAlpha = 0.34;
+  ctx.lineWidth = 3.2;
   ctx.beginPath();
   ctx.arc(0, 0, pr - 1, Math.PI * 0.9, Math.PI * 1.85);
   ctx.stroke();
   ctx.globalAlpha = 1;
 
-  // Front half of ring
+  // Front half of ring (double thin inner ring on odd sectors)
   ctx.strokeStyle = sec.ringColor;
   ctx.lineWidth = 14;
   ctx.beginPath();
   ctx.ellipse(0, 0, pr * 1.95, pr * 0.36, 0, 0, Math.PI);
   ctx.stroke();
+  if (sectorIdx % 3 === 1) {
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, pr * 1.55, pr * 0.27, 0, 0, Math.PI);
+    ctx.stroke();
+  }
   ctx.restore();
 
-  // Companion orbiting moon with crisp rim light
-  const mx = px + Math.cos(bd.time * 0.12) * (pr * 1.65);
-  const my = py + Math.sin(bd.time * 0.12) * (pr * 0.45) - 36;
-  ctx.save();
-  const mg = ctx.createRadialGradient(mx - 6, my - 6, 2, mx, my, 18);
-  mg.addColorStop(0, sec.planetRim);
-  mg.addColorStop(0.6, sec.planetB);
-  mg.addColorStop(1, '#04060d');
-  ctx.globalAlpha = 0.7;
-  ctx.fillStyle = mg;
-  ctx.beginPath(); ctx.arc(mx, my, 18, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
+  // Companion orbiting moon(s) with crisp rim light
+  const moonCount = sectorIdx % 2 === 1 ? 2 : 1;
+  for (let mi = 0; mi < moonCount; mi++) {
+    const ang = bd.time * (0.12 + mi * 0.08) + mi * 2.4;
+    const rad = pr * (1.65 - mi * 0.35);
+    const mr = 18 - mi * 6;
+    const mx = px + Math.cos(ang) * rad;
+    const my = py + Math.sin(ang) * (pr * 0.45) - 36 + mi * 64;
+    ctx.save();
+    const mg = ctx.createRadialGradient(mx - mr * 0.33, my - mr * 0.33, 2, mx, my, mr);
+    mg.addColorStop(0, sec.planetRim);
+    mg.addColorStop(0.6, sec.planetB);
+    mg.addColorStop(1, '#04060d');
+    ctx.globalAlpha = 0.72;
+    ctx.fillStyle = mg;
+    ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
 
   // Sector-specific skies, comets, and derelict satellites
   drawSectorAtmosphere(ctx, bd.sfx, worldW, worldH, sectorIdx, bd.time);
@@ -189,16 +201,17 @@ export function drawBackdrop(ctx, bd, worldW, worldH, sectorIdx, overcharge = fa
   }
   ctx.globalAlpha = 1;
 
-  // High-speed warp streaks during Overcharge
-  if (overcharge) {
-    ctx.strokeStyle = 'rgba(255, 245, 160, 0.22)';
-    ctx.lineWidth = 1.5;
+  // High-speed warp streaks during Overcharge or Combo Fever
+  if (overcharge || combo >= 5) {
+    const feverA = overcharge ? 0.28 : 0.11;
+    ctx.strokeStyle = overcharge ? `rgba(255, 245, 160, ${feverA})` : `rgba(120, 220, 255, ${feverA})`;
+    ctx.lineWidth = overcharge ? 1.8 : 1.2;
     ctx.beginPath();
     for (const l of bd.warpLines) {
       const lx = l.x * worldW;
       const ly = l.y * worldH;
       ctx.moveTo(lx, ly);
-      ctx.lineTo(lx, ly + l.len);
+      ctx.lineTo(lx, ly + l.len * (overcharge ? 1.25 : 0.7));
     }
     ctx.stroke();
   }

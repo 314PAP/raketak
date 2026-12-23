@@ -2,7 +2,7 @@ import { CHALLENGE_DEFS, SHIPS, STORAGE_KEY, clamp } from './constants.js';
 import { addRing, addText, spawnSparks, addFlash, addShake } from './particles.js';
 
 export function loadSavedData(storage) {
-  const def = { best: 0, bestWave: 1, totalKills: 0, shipId: 'valkyra', leaderboard: [] };
+  const def = { best: 0, bestWave: 1, totalKills: 0, shipId: 'valkyra', difficulty: 'arcade', leaderboard: [] };
   try {
     const raw = storage && storage.getItem(STORAGE_KEY);
     if (!raw) return def;
@@ -12,6 +12,7 @@ export function loadSavedData(storage) {
       bestWave: Math.max(1, Number(p.bestWave) || 1),
       totalKills: Number(p.totalKills) || 0,
       shipId: SHIPS[p.shipId] ? p.shipId : 'valkyra',
+      difficulty: p.difficulty === 'cadet' || p.difficulty === 'veteran' ? p.difficulty : 'arcade',
       leaderboard: Array.isArray(p.leaderboard) ? p.leaderboard.slice(0, 5) : [],
     };
   } catch { return def; }
@@ -25,6 +26,7 @@ export function saveSavedData(storage, state) {
       bestWave: state.bestWave,
       totalKills: state.totalKills,
       shipId: state.selectedShip,
+      difficulty: state.difficulty || 'arcade',
       leaderboard: (state.leaderboard || []).slice(0, 5),
     }));
   } catch { /* ignore */ }
@@ -68,10 +70,10 @@ export function chargeOverdrive(state, amount, fx, emit) {
   if (state.mode !== 'playing') return;
   const s = state.ship;
   if (!s || s.overchargeTimer > 0) return;
-  state.overdrive = Math.min(100, (state.overdrive || 0) + amount);
+  state.overdrive = Math.min(100, (state.overdrive || 0) + amount * (s.odGainMul || 1));
   if (state.overdrive >= 100) {
     state.overdrive = 0;
-    s.overchargeTimer = 6.2;
+    s.overchargeTimer = 6.2 + (s.odDurBonus || 0);
     addShake(fx, 10, state.reducedMotion);
     addFlash(fx, '#ffe87a', 0.34, state.reducedMotion);
     addRing(fx, s.x, s.y, 10, 160, 0.55, '#ffe87a', 6);
@@ -97,6 +99,14 @@ export function triggerDash(state, ctl, fx, emit) {
   s.dashCooldown = 1.6;
   s.invuln = Math.max(s.invuln, 0.38);
   addRing(fx, s.x, s.y, 6, 46, 0.28, s.accent, 3);
+  if ((s.dashNova || 0) > 0) {
+    const novaR = 115 + s.dashNova * 25;
+    addRing(fx, s.x, s.y, 10, novaR, 0.35, '#62f5e6', 5);
+    for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
+      const b = state.enemyBullets[i];
+      if (Math.hypot(b.x - s.x, b.y - s.y) <= novaR) state.enemyBullets.splice(i, 1);
+    }
+  }
   emit('dash');
   return true;
 }
@@ -123,10 +133,10 @@ export function checkNearMisses(state, fx, rng, emit, awardScore, grantXp, onNea
       rewardNearMiss(state, fx, rng, emit, awardScore, grantXp, onNearMiss, (a.x + s.x) / 2, (a.y + s.y) / 2, 75);
     }
   }
-  // Update ship ghost trails during dash
+  // Update ship ghost trails during dash or Overdrive Fever
   if (!state.ghosts) state.ghosts = [];
-  if (s.dashTimer > 0) {
-    state.ghosts.push({ x: s.x, y: s.y, bank: s.bank, color: s.accent, life: 0.24, maxLife: 0.24 });
+  if (s.dashTimer > 0 || (s.overchargeTimer > 0 && Math.abs(s.bank) > 0.28 && Math.floor(state.time * 30) % 2 === 0)) {
+    state.ghosts.push({ x: s.x, y: s.y, bank: s.bank, color: s.overchargeTimer > 0 ? '#ffe57a' : s.accent, life: 0.24, maxLife: 0.24 });
   }
   for (let i = state.ghosts.length - 1; i >= 0; i--) {
     state.ghosts[i].life -= 1 / 60;
@@ -142,6 +152,7 @@ function rewardNearMiss(state, fx, rng, emit, awardScore, grantXp, onNearMiss, x
   chargeOverdrive(state, 10, fx, emit);
   s.dashCooldown = Math.max(0, s.dashCooldown - 0.3);
   spawnSparks(fx, rng, x, y, 5, '#ffe57a', 140, 2.2, 0.28);
+  fx.bolts.push({ x1: x, y1: y, x2: s.x, y2: s.y, life: 0.14, maxLife: 0.14, color: '#ffe57a' });
   addText(fx, s.x, s.y - 32, 'TĚSNĚ!', '#ffe57a', 15, 0.65);
   emit('nearMiss');
   if (onNearMiss) onNearMiss();

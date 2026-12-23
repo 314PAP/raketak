@@ -44,18 +44,17 @@ export function drawProjectiles(ctx, state, sprites) {
     } else {
       const len = b.kind === 'heavy' ? 20 : 15;
       sprites.drawGlow(ctx, b.x, b.y, b.r * 3.4, b.color, 0.58);
-      ctx.save();
-      ctx.translate(b.x, b.y);
-      ctx.rotate(ang);
-      ctx.fillStyle = b.color;
-      ctx.globalAlpha = 0.55;
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(ang);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = b.color; ctx.globalAlpha = 0.52;
       ctx.beginPath();
-      ctx.roundRect(-b.r * 0.75, -len * 0.52, b.r * 1.5, len * 1.25, 4);
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(-b.r * 0.72, -len * 0.5, b.r * 1.44, len * 1.5, 4);
+      else ctx.rect(-b.r * 0.72, -len * 0.5, b.r * 1.44, len * 1.5);
       ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.roundRect(-b.r * 0.42, -len * 0.56, b.r * 0.84, len, 3);
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(-b.r * 0.42, -len * 0.56, b.r * 0.84, len, 3);
+      else ctx.rect(-b.r * 0.42, -len * 0.56, b.r * 0.84, len);
       ctx.fill();
       ctx.restore();
     }
@@ -64,45 +63,44 @@ export function drawProjectiles(ctx, state, sprites) {
   for (const m of state.missiles) {
     if (m.history && m.history.length > 1) {
       ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       for (let i = 1; i < m.history.length; i++) {
         const tFrac = i / m.history.length;
-        ctx.strokeStyle = `rgba(255, 200, 140, ${tFrac * 0.42})`;
-        ctx.lineWidth = tFrac * 5.2;
-        ctx.beginPath();
-        ctx.moveTo(m.history[i - 1].x, m.history[i - 1].y);
-        ctx.lineTo(m.history[i].x, m.history[i].y);
-        ctx.stroke();
+        ctx.strokeStyle = `rgba(255, 200, 140, ${tFrac * 0.52})`;
+        ctx.lineWidth = tFrac * 5.8;
+        ctx.beginPath(); ctx.moveTo(m.history[i - 1].x, m.history[i - 1].y); ctx.lineTo(m.history[i].x, m.history[i].y); ctx.stroke();
       }
       ctx.restore();
     }
     const ang = Math.atan2(m.vy, m.vx) + Math.PI / 2;
-    sprites.drawGlow(ctx, m.x, m.y, 22, '#ff8c38', 0.68);
-    ctx.save();
-    ctx.translate(m.x, m.y);
-    ctx.rotate(ang);
+    sprites.drawGlow(ctx, m.x, m.y, 24, '#ff8c38', 0.76);
+    ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(ang);
     ctx.fillStyle = '#e0482a';
-    ctx.beginPath();
-    ctx.moveTo(0, -14); ctx.lineTo(4.5, -3); ctx.lineTo(-4.5, -3); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#f2f5fa';
-    ctx.fillRect(-3.4, -3, 6.8, 11);
+    ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(4.5, -3); ctx.lineTo(-4.5, -3); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#f2f5fa'; ctx.fillRect(-3.4, -3, 6.8, 11);
     ctx.fillStyle = '#ff6a33';
-    ctx.beginPath();
-    ctx.moveTo(-3.4, 3); ctx.lineTo(-7, 9); ctx.lineTo(-3.4, 8);
-    ctx.moveTo(3.4, 3); ctx.lineTo(7, 9); ctx.lineTo(3.4, 8);
-    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-3.4, 3); ctx.lineTo(-7, 9); ctx.lineTo(-3.4, 8); ctx.moveTo(3.4, 3); ctx.lineTo(7, 9); ctx.lineTo(3.4, 8); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#ffe27a';
-    ctx.beginPath();
-    ctx.moveTo(-2.6, 8); ctx.lineTo(2.6, 8); ctx.lineTo(0, 17 + Math.sin(t * 60) * 3); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-2.6, 8); ctx.lineTo(2.6, 8); ctx.lineTo(0, 18 + Math.sin(t * 60) * 3.5); ctx.closePath(); ctx.fill();
     ctx.restore();
   }
 
   for (const b of state.enemyBullets) {
-    sprites.drawGlow(ctx, b.x, b.y, b.r * 2.9, b.color, 0.7);
-    ctx.fillStyle = b.color;
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.88, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.48, 0, Math.PI * 2); ctx.fill();
+    sprites.drawGlow(ctx, b.x, b.y, b.r * 3.2, b.color, 0.78);
+    if (b.kind === 'needle') {
+      const ang = Math.atan2(b.vy, b.vx) + Math.PI / 2;
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(ang);
+      ctx.fillStyle = b.color;
+      ctx.beginPath(); ctx.moveTo(0, -b.r * 2.3); ctx.lineTo(b.r * 0.9, b.r * 1.4); ctx.lineTo(0, b.r * 0.8); ctx.lineTo(-b.r * 0.9, b.r * 1.4); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.moveTo(0, -b.r * 1.7); ctx.lineTo(b.r * 0.42, b.r * 0.7); ctx.lineTo(-b.r * 0.42, b.r * 0.7); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    } else {
+      const pulse = 0.86 + Math.sin(t * 20 + b.x * 0.1) * 0.18;
+      ctx.fillStyle = b.color;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.94 * pulse, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.5, 0, Math.PI * 2); ctx.fill();
+    }
   }
 }

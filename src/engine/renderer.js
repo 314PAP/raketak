@@ -26,10 +26,19 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
   // Layer 1: Background nebulae, parallax stars, ringed planet
   drawBackdrop(
     ctx, backdrop, worldW, worldH, state.sectorIdx,
-    state.ship.overchargeTimer > 0, Boolean(state.boss),
+    state.ship.overchargeTimer > 0, Boolean(state.boss), state.combo,
   );
 
-  // Layer 2: Pickups & magnetized crystal gems
+  // Layer 2: Magnetized gem streaks + Pickups & gems
+  for (const g of state.gems) {
+    if (!g.magnetized) continue;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = g.value >= 60 ? 'rgba(255, 224, 102, 0.45)' : 'rgba(102, 240, 255, 0.45)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.lineTo(g.x - g.vx * 0.04, g.y - g.vy * 0.04); ctx.stroke();
+    ctx.restore();
+  }
   drawPickupAndGems(ctx, state, state.time, sprites);
 
   // Layer 3: Asteroids (with volatile plasma aura)
@@ -218,6 +227,21 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
   vg.addColorStop(1, 'rgba(2,4,12,0.52)');
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, worldW, worldH);
+
+  if (state.mode === 'playing' && !state.reducedMotion && (state.combo >= 4 || state.ship.overchargeTimer > 0)) {
+    const over = state.ship.overchargeTimer > 0;
+    const col = over ? '255, 224, 90' : state.combo >= 6 ? '255, 92, 180' : '72, 210, 255';
+    const pulse = (over ? 0.24 : 0.14) + Math.abs(Math.sin(state.time * (over ? 14 : 7))) * (over ? 0.2 : 0.12);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const lg = ctx.createLinearGradient(0, 0, 26, 0);
+    lg.addColorStop(0, `rgba(${col}, ${pulse})`); lg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = lg; ctx.fillRect(0, 0, 26, worldH);
+    const rgEdge = ctx.createLinearGradient(worldW, 0, worldW - 26, 0);
+    rgEdge.addColorStop(0, `rgba(${col}, ${pulse})`); rgEdge.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rgEdge; ctx.fillRect(worldW - 26, 0, 26, worldH);
+    ctx.restore();
+  }
 
   if (state.mode === 'playing' && state.ship.hp <= 1) {
     const hpPulse = 0.08 + Math.abs(Math.sin(state.time * 5.2)) * 0.22;

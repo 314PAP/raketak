@@ -9,11 +9,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Rakeťák">
 <title>Rakeťák — Orbitální úder</title>
-<meta name="description" content="Rychlá vesmírná arkáda s 8 levely, 6 bossy, 4 typy zbraní, naváděnými raketami, EMP vlnou a postupným vylepšováním.">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
-<link rel="stylesheet" href="/styles.css">
+<meta name="description" content="Rychlá vesmírná arkáda se 16 sektory, 8 bossy, 4 loděmi, 4 typy zbraní, naváděnými raketami, EMP vlnou a 15 vylepšeními.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+<link rel="stylesheet" href="./styles.css">
 </head>
 <body>
 <canvas id="game" width="560" height="720" style="touch-action: none"></canvas>
@@ -73,31 +73,35 @@
         <circle id="dash-ring-fg" class="dash-ring-fg" cx="30" cy="30" r="27"></circle>
       </svg>
       <span id="dash-state" class="count"><svg class="dash-bolt" viewBox="0 0 20 20" aria-hidden="true"><path d="M11.5 1.8 4.2 11h5.1l-1 7.2L15.8 9h-5.2z" fill="currentColor"/></svg></span>
-      <span class="key">Úhyb · Spc</span>
+      <span class="key">Úhyb<span class="key-hint"> · Spc</span></span>
     </button>
     <button id="btn-missile" type="button" class="action-btn" style="--btn-color:#ff7e47" aria-label="Odpálit rakety">
       <span class="action-top">
         <svg class="act-ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.8c2.2 2.4 3.4 5.5 3.4 8.7l2 2.2v2.1l-2.6-.9H7.2l-2.6.9v-2.1l2-2.2C6.6 7.3 7.8 4.2 10 1.8z" fill="currentColor"/><circle cx="10" cy="8.2" r="1.4" fill="#1a0d08"/><path d="M8.5 15.2 10 18.4l1.5-3.2z" fill="#ffe57a"/></svg>
         <span id="missile-count" class="count">4</span>
       </span>
-      <span class="key">Rakety · E</span>
+      <span class="key">Rakety<span class="key-hint"> · E</span></span>
     </button>
     <button id="btn-emp" type="button" class="action-btn" style="--btn-color:#c48eff" aria-label="Aktivovat EMP vlnu">
       <span class="action-top">
         <svg class="act-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6" fill="currentColor"/><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6" opacity="0.85"/><circle cx="10" cy="10" r="8.2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3.2 2.6" opacity="0.65"/></svg>
         <span id="emp-count" class="count">2</span>
       </span>
-      <span class="key">EMP · Q</span>
+      <span class="key">EMP<span class="key-hint"> · Q</span></span>
     </button>
   </div>
 </aside>
 
 <section id="title-overlay" class="overlay" aria-label="Hlavní menu">
-  <div class="panel">
-    <p id="title-best" class="best-line">Rekord 0 · Nejlepší vlna 1</p>
-    <h1 class="title-mark">RAKEŤÁK</h1>
-    <p class="subtitle">8 sektorů · 6 bossů · 4 typy zbraní · postupné vylepšování</p>
+  <div class="panel menu-panel">
+    <div class="title-head">
+      <svg class="title-crest" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 31 18 45 31 33 34 29 42 24 35 19 42 15 34 3 31 17 18Z" fill="#48c6ff" fill-opacity="0.22" stroke="#8cd6ff" stroke-width="2"/><circle cx="24" cy="21" r="4" fill="#ffe57a"/></svg>
+      <p id="title-best" class="best-line">Rekord 0 · Nejlepší vlna 1</p>
+      <h1 class="title-mark">RAKEŤÁK</h1>
+      <p class="subtitle">16 sektorů · 8 bossů · 4 lodě · 15 vylepšení</p>
+    </div>
     <div id="ship-list" class="ship-grid" role="group" aria-label="Výběr lodi"></div>
+    <div id="diff-row" class="diff-row" role="group" aria-label="Obtížnost"></div>
     <button id="btn-play" type="button" class="primary-btn">Hrát</button>
     <div class="btn-split">
       <button id="btn-hangar" type="button" class="secondary-btn">Odznaky a nastavení</button>

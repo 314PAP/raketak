@@ -102,76 +102,68 @@ export function drawSectorAtmosphere(ctx, sfx, worldW, worldH, sectorIdx, time) 
     ctx.restore();
   }
 
-  // Unique atmospheric details per sector
-  const s = sectorIdx % 8;
-  if (s === 3) {
-    // Ion Belt: shimmering polar aurora curtains
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+  // Unique atmospheric details per sector (16 sectors)
+  const s = sectorIdx % 16;
+  if (s === 3 || s === 14) {
+    const colA = s === 14 ? 'rgba(68, 224, 255, 0.11)' : 'rgba(55, 240, 220, 0.09)';
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 3; i++) {
-      const bx = (0.2 + i * 0.3 + Math.sin(time * 0.4 + i) * 0.06) * worldW;
+      const bx = (0.2 + i * 0.3 + Math.sin(time * (s === 14 ? 0.7 : 0.4) + i) * 0.07) * worldW;
       const ag = ctx.createLinearGradient(bx - 55, 0, bx + 55, 0);
-      ag.addColorStop(0, 'rgba(40, 240, 210, 0)');
-      ag.addColorStop(0.5, 'rgba(55, 240, 220, 0.09)');
-      ag.addColorStop(1, 'rgba(40, 240, 210, 0)');
-      ctx.fillStyle = ag;
-      ctx.fillRect(bx - 55, 0, 110, worldH);
+      ag.addColorStop(0, 'rgba(40, 240, 210, 0)'); ag.addColorStop(0.5, colA); ag.addColorStop(1, 'rgba(40, 240, 210, 0)');
+      ctx.fillStyle = ag; ctx.fillRect(bx - 55, 0, 110, worldH);
     }
     ctx.restore();
-  } else if (s === 4) {
-    // Solar Corona: rising warm ember sparks
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+  } else if (s === 4 || s === 13) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
     for (const m of sfx.motes) {
-      const my = (1 - m.y) * worldH;
-      ctx.globalAlpha = 0.25 + Math.sin(time * 4 + m.p) * 0.15;
-      ctx.fillStyle = '#ffcc55';
-      ctx.beginPath(); ctx.arc(m.x * worldW, my, m.s, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.28 + Math.sin(time * 4 + m.p) * 0.15;
+      ctx.fillStyle = s === 13 ? '#ff7238' : '#ffcc55';
+      ctx.beginPath(); ctx.arc(m.x * worldW, (1 - m.y) * worldH, m.s * (s === 13 ? 1.2 : 1), 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
-  } else if (s === 5) {
-    // Cryo Sector: drifting glinting ice crystals
+  } else if (s === 5 || s === 12) {
     ctx.save();
     for (const m of sfx.motes) {
-      const mx = m.x * worldW;
-      const my = m.y * worldH;
+      const mx = m.x * worldW; const my = m.y * worldH;
       ctx.globalAlpha = 0.28 + Math.sin(time * 3 + m.p) * 0.14;
-      ctx.fillStyle = '#d6f4ff';
-      ctx.beginPath();
-      ctx.moveTo(mx, my - m.s * 1.4); ctx.lineTo(mx + m.s, my);
-      ctx.lineTo(mx, my + m.s * 1.4); ctx.lineTo(mx - m.s, my);
-      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = s === 12 ? '#9ef5ff' : '#d6f4ff';
+      ctx.beginPath(); ctx.moveTo(mx, my - m.s * 1.5); ctx.lineTo(mx + m.s, my); ctx.lineTo(mx, my + m.s * 1.5); ctx.lineTo(mx - m.s, my); ctx.closePath(); ctx.fill();
     }
     ctx.restore();
-  } else if (s === 6 && sfx.riftAlpha > 0.02) {
-    // Purple Rift: distant space lightning crack
+  } else if ((s === 6 || s === 9) && sfx.riftAlpha > 0.02) {
     const rx = sfx.riftX * worldW;
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = sfx.riftAlpha * 0.4;
-    ctx.strokeStyle = '#c888ff';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(rx, 0); ctx.lineTo(rx - 22, worldH * 0.25);
-    ctx.lineTo(rx + 18, worldH * 0.48); ctx.lineTo(rx - 14, worldH * 0.72);
-    ctx.stroke();
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = sfx.riftAlpha * (s === 9 ? 0.55 : 0.4);
+    ctx.strokeStyle = s === 9 ? '#ff64e2' : '#c888ff'; ctx.lineWidth = s === 9 ? 3.5 : 3;
+    ctx.beginPath(); ctx.moveTo(rx, 0); ctx.lineTo(rx - 22, worldH * 0.25); ctx.lineTo(rx + 18, worldH * 0.48); ctx.lineTo(rx - 14, worldH * 0.72); ctx.stroke();
     ctx.restore();
-  } else if (s === 7) {
-    // Omega Core: subtle pulsing geometric horizon rings
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255, 110, 150, 0.12)';
-    ctx.lineWidth = 1.5;
+  } else if (s === 7 || s === 11 || s === 15) {
+    ctx.save(); ctx.strokeStyle = s === 15 ? 'rgba(255, 240, 170, 0.18)' : s === 11 ? 'rgba(255, 212, 98, 0.16)' : 'rgba(255, 110, 150, 0.12)'; ctx.lineWidth = 1.6;
     for (let i = 0; i < 3; i++) {
-      const r = 110 + ((time * 28 + i * 110) % 330);
+      const r = 100 + ((time * (s === 11 ? 36 : 28) + i * 110) % 330);
       ctx.beginPath(); ctx.arc(worldW / 2, worldH * 0.42, r, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.restore();
+  } else if (s === 8) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (const m of sfx.motes) {
+      ctx.globalAlpha = 0.24 + Math.sin(time * 5 + m.p) * 0.14;
+      ctx.fillStyle = '#64ff9e'; ctx.beginPath(); ctx.arc(m.x * worldW, (1 - m.y) * worldH, m.s * 1.1, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  } else if (s === 10) {
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      const m = sfx.motes[i];
+      ctx.globalAlpha = 0.25 + Math.sin(time * 6 + i) * 0.2;
+      ctx.fillStyle = i % 2 === 0 ? '#ffae42' : '#9eb8db';
+      ctx.fillRect(m.x * worldW - 4, m.y * worldH - 1.5, 8, 3);
+    }
+    ctx.restore();
   } else if (s === 2) {
-    // Crimson Front: drifting ember ash motes
     ctx.save();
     for (const m of sfx.motes) {
-      ctx.globalAlpha = 0.22;
-      ctx.fillStyle = '#ff7b8a';
+      ctx.globalAlpha = 0.22; ctx.fillStyle = '#ff7b8a';
       ctx.beginPath(); ctx.arc(m.x * worldW, m.y * worldH, m.s * 0.85, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();

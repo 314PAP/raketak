@@ -6,7 +6,7 @@ export function createBoss(tier, worldW) {
   const arch = BOSS_ARCHETYPES[tier % BOSS_ARCHETYPES.length];
   const cycle = Math.floor(tier / BOSS_ARCHETYPES.length);
   const maxHp = Math.round(arch.baseHp * (1 + cycle * 0.7 + tier * 0.14));
-  const wide = arch.id === 'valkyra' || arch.id === 'cryo';
+  const wide = arch.id === 'valkyra' || arch.id === 'cryo' || arch.id === 'hydra';
   return {
     id: `boss_${tier}`,
     archId: arch.id,
@@ -17,9 +17,9 @@ export function createBoss(tier, worldW) {
     x: worldW / 2,
     y: -130,
     targetY: 128,
-    r: arch.id === 'omega' ? 66 : arch.id === 'void' || arch.id === 'solar' ? 62 : 56,
-    w: wide ? 172 : 152,
-    h: 96,
+    r: arch.id === 'omega' || arch.id === 'singularity' ? 68 : arch.id === 'void' || arch.id === 'solar' || arch.id === 'hydra' ? 62 : 56,
+    w: wide ? 176 : 154,
+    h: 98,
     hp: maxHp,
     maxHp,
     phase: 1,
@@ -66,7 +66,7 @@ function fireRing(state, x, y, count, speed, offsetAngle, color, r = 5.5) {
 export function damageBoss(boss, dmg, state, fx, emit, onBossDefeated) {
   if (!boss || boss.dying) return false;
   boss.hp = Math.max(0, boss.hp - dmg);
-  boss.flash = 0.1;
+  boss.flash = 0.045;
   const ratio = boss.hp / boss.maxHp;
   const newPhase = ratio <= 0.33 ? 3 : ratio <= 0.66 ? 2 : 1;
   if (newPhase > boss.phase) {
@@ -108,6 +108,7 @@ export function updateBoss(boss, dt, state, fx, rng, emit, onRemoved) {
       const ex = boss.x + (rng() - 0.5) * boss.w * 0.92;
       const ey = boss.y + (rng() - 0.5) * boss.h * 0.92;
       spawnExplosion(fx, rng, ex, ey, 1.0 + rng() * 0.75, boss.color);
+      addRing(fx, ex, ey, 6, 95, 0.35, boss.accent, 3);
       addShake(fx, 9, state.reducedMotion);
     }
     if (boss.deathTimer <= 0) {
@@ -197,6 +198,19 @@ export function updateBoss(boss, dt, state, fx, rng, emit, onRemoved) {
       fireRing(state, boss.x, boss.y, 10 + p * 2, 225, -boss.rot * 1.2, '#ffe07a', 5);
       if (boss.patternIdx % 2 === 0) fireAimed(state, boss.x, boss.y + 26, 3 + p, 0.5, 310, '#62f5e6', 6);
       boss.attackTimer = Math.max(0.58, 1.22 - p * 0.2);
+    } else if (id === 'hydra') {
+      if (boss.patternIdx % 2 === 0) {
+        fireFan(state, boss.x - 56, boss.y + 26, 3 + p, 0.85, 235 + p * 16, '#4ef09c', 5.6);
+        fireFan(state, boss.x + 56, boss.y + 26, 3 + p, 0.85, 235 + p * 16, '#4ef09c', 5.6);
+      } else {
+        fireAimed(state, boss.x, boss.y + 32, 4 + p, 0.55, 295 + p * 18, '#a8ffda', 6);
+      }
+      boss.attackTimer = Math.max(0.56, 1.28 - p * 0.2);
+    } else if (id === 'singularity') {
+      fireRing(state, boss.x, boss.y, 16 + p * 4, 190 + p * 14, boss.rot * 1.8, '#ffce48', 5.8);
+      fireRing(state, boss.x, boss.y, 12 + p * 2, 230, -boss.rot * 1.4, '#c478ff', 5.2);
+      if (boss.patternIdx % 2 === 1) fireAimed(state, boss.x, boss.y + 28, 3 + p, 0.45, 325, '#ffffff', 6.2);
+      boss.attackTimer = Math.max(0.54, 1.16 - p * 0.18);
     } else {
       if (boss.patternIdx % 2 === 0) {
         fireRing(state, boss.x, boss.y, 12 + p * 3, 175 + p * 18, boss.rot * 1.3, '#b88aff', 6);
@@ -210,16 +224,16 @@ export function updateBoss(boss, dt, state, fx, rng, emit, onRemoved) {
 
   boss.specialTimer -= dt;
   if (boss.specialTimer <= 0 && !boss.beam) {
-    if (boss.archId === 'crusher' || boss.archId === 'void' || boss.archId === 'solar' || boss.archId === 'omega') {
+    if (boss.archId === 'crusher' || boss.archId === 'void' || boss.archId === 'solar' || boss.archId === 'omega' || boss.archId === 'hydra' || boss.archId === 'singularity') {
       boss.beam = { state: 'charge', timer: 0.95, x: boss.x, width: 34 + boss.phase * 8 };
-      boss.specialTimer = Math.max(4.6, 7.2 - boss.phase * 0.7);
+      boss.specialTimer = Math.max(4.4, 7.0 - boss.phase * 0.7);
     } else {
       state.enemies.push(createMine(rng, boss.x - 56, boss.y + 36, state.wave));
       state.enemies.push(createMine(rng, boss.x + 56, boss.y + 36, state.wave));
       if (boss.phase >= 2 && state.enemies.length < 8) {
         state.enemies.push(createDrone(rng, boss.x, boss.y + 30, state.wave));
       }
-      boss.specialTimer = 5.2;
+      boss.specialTimer = 5.0;
     }
   }
   return false;

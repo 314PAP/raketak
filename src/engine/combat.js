@@ -8,7 +8,7 @@ import { recordRun, advanceChallenge, chargeOverdrive } from './progression.js';
 export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bumpCombo, persist, wd }) {
   function grantXp(amount) {
     if (state.mode !== 'playing' || state.pendingUpgrades) return;
-    state.xp += amount;
+    state.xp += Math.round(amount * (state.ship?.xpMul || 1));
     if (state.xp >= state.xpNext) {
       state.xp -= state.xpNext;
       state.playerLevel++;
@@ -39,12 +39,18 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
     else if (id === 'magnet') s.magnetR = Math.round(s.magnetR * 1.45);
     else if (id === 'pods') s.podLevel = (s.podLevel || 0) + 1;
     else if (id === 'crit') s.critChance = Math.min(0.65, (s.critChance || 0.14) + 0.12);
+    else if (id === 'overdrive') { s.odGainMul = +((s.odGainMul || 1) + 0.35).toFixed(2); s.odDurBonus = (s.odDurBonus || 0) + 2; }
+    else if (id === 'dashnova') s.dashNova = (s.dashNova || 0) + 1;
+    else if (id === 'regen') { s.shieldRegenMul = +((s.shieldRegenMul || 1) + 0.45).toFixed(2); s.shield = Math.max(s.shield, s.maxShield); }
+    else if (id === 'vampir') s.xpMul = +((s.xpMul || 1) + 0.25).toFixed(2);
+    else if (id === 'salvo') { s.missileSalvoBonus = (s.missileSalvoBonus || 0) + 1; s.missileCdMul = +((s.missileCdMul || 1) * 0.78).toFixed(2); }
     state.pendingUpgrades = null;
     if (state.mode === 'levelup') state.mode = 'playing';
     addRing(fx, s.x, s.y, 12, 110, 0.45, '#ffe57a', 5);
     addText(fx, s.x, s.y - 42, 'VYLEPŠENO!', '#ffe57a', 20, 1.0);
     emit('pickup');
   }
+  const vampirHeal = () => { if (state.ship && (state.ship.xpMul || 1) > 1 && state.kills % 20 === 0 && state.ship.shield < state.ship.maxShield) { state.ship.shield++; addText(fx, state.ship.x, state.ship.y - 34, '+1 ŠTÍT', '#a8ff78', 15, 0.8); } };
 
   function onBossDefeated(boss) {
     const rng = getRng();
@@ -102,7 +108,7 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
       spawnSparks(fx, rng, hx, hy, 3, a.kind === 'ore' ? '#ffd97a' : a.kind === 'volatile' ? '#ff78b4' : '#d6ccc2', 140, 2, 0.24);
       if (a.hp <= 0) {
         state.asteroids.splice(idx, 1);
-        state.kills++; bumpCombo();
+        state.kills++; bumpCombo(); vampirHeal();
         awardScore(a.score, a.x, a.y, a.kind === 'ore' ? '#ffe07d' : a.kind === 'volatile' ? '#ff85b8' : '#f0e6dc');
         grantXp(a.kind === 'ore' ? 22 : a.kind === 'volatile' ? 18 : 10);
         chargeOverdrive(state, a.kind === 'ore' ? 10 : a.kind === 'volatile' ? 9 : 5, fx, emit);
@@ -131,7 +137,7 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
       spawnSparks(fx, rng, hx, hy, isCrit ? 7 : 4, isCrit ? '#ff99bb' : '#ffb566', 180, 2.2, 0.25);
       if (e.hp <= 0) {
         state.enemies.splice(idx, 1);
-        state.kills++; bumpCombo();
+        state.kills++; bumpCombo(); vampirHeal();
         awardScore(e.score, e.x, e.y, '#ffcb6b');
         grantXp(e.kind === 'gunship' ? 36 : e.kind === 'interceptor' ? 24 : 18);
         chargeOverdrive(state, e.kind === 'gunship' ? 16 : 9, fx, emit);
@@ -375,7 +381,16 @@ export function createCombatHandlers({ state, fx, getRng, emit, awardScore, bump
     }
     for (let i = state.pickups.length - 1; i >= 0; i--) {
       const p = state.pickups[i];
-      p.age += dt; p.y += p.vy * dt;
+      p.age += dt;
+      const dx = s.x - p.x; const dy = s.y - p.y;
+      const d = Math.hypot(dx, dy);
+      if (!isTitle && d > 1 && d < s.magnetR * 0.85) {
+        const pull = 280;
+        p.x += (dx / d) * pull * dt;
+        p.y += (dy / d) * pull * dt;
+      } else {
+        p.y += p.vy * dt;
+      }
       if (p.y > state.worldH + 40) { state.pickups.splice(i, 1); continue; }
       if (!isTitle && hitCircle(p.x, p.y, p.r + 6, s.x, s.y, s.r + 4)) {
         state.pickups.splice(i, 1);

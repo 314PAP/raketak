@@ -10,6 +10,10 @@ export const BADGE_DEFS = [
   { id: 'kills_100', title: 'Veterán sektoru', desc: 'Znič celkem 100 cílů' },
   { id: 'score_15k', title: 'Eso flotily', desc: 'Získej 15 000 bodů v jedné hře' },
   { id: 'level_5', title: 'Plná výzbroj', desc: 'Získej 5. úroveň zbraně' },
+  { id: 'wave_10', title: 'Průkopník', desc: 'Dosáhni 10. vlny' },
+  { id: 'wave_16', title: 'Dobyvatel sektorů', desc: 'Dosáhni 16. vlny' },
+  { id: 'boss_6', title: 'Zabiják obrů', desc: 'Poraz 6 bossů v jedné hře' },
+  { id: 'score_50k', title: 'Legenda orbity', desc: 'Získej 50 000 bodů v jedné hře' },
 ];
 
 export function createCareerStore(storage, win = typeof window !== 'undefined' ? window : null) {
@@ -61,6 +65,10 @@ export function createCareerStore(storage, win = typeof window !== 'undefined' ?
       ['kills_100', (state.totalKills + state.kills) >= 100],
       ['score_15k', state.score >= 15000],
       ['level_5', Boolean(state.ship && state.ship.weaponLevel >= 5)],
+      ['wave_10', state.wave >= 10],
+      ['wave_16', state.wave >= 16],
+      ['boss_6', state.bossesKilled >= 6],
+      ['score_50k', state.score >= 50000],
     ];
     let changed = false;
     for (const [id, ok] of checks) {

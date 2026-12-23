@@ -92,6 +92,9 @@ export function attachArcadeInput(win, canvas, toWorld, getMode, onFirstGesture,
   const input = createArcadeInput();
   const unlock = () => { if (onFirstGesture) onFirstGesture(); };
   let activePointerId = null;
+  let lastTapAt = 0;
+  let lastTapX = 0;
+  let lastTapY = 0;
 
   win.addEventListener('keydown', (e) => {
     unlock();
@@ -103,16 +106,37 @@ export function attachArcadeInput(win, canvas, toWorld, getMode, onFirstGesture,
     if (getMode() === 'playing') input.triggerMissile();
   });
 
+  const clearPointer = (e) => {
+    if (activePointerId !== null && (!e || (e.pointerId ?? 'mouse') === activePointerId)) {
+      activePointerId = null;
+      input.handlePointer('pointercancel', 0, 0);
+    }
+  };
+  win.addEventListener('blur', () => clearPointer(null));
+  win.addEventListener('pointerup', clearPointer);
+  win.addEventListener('pointercancel', clearPointer);
+
   for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) {
     canvas.addEventListener(t, (e) => {
+      const pid = e.pointerId ?? 'mouse';
       if (t === 'pointerdown') {
         unlock();
         if (e.button === 2) { if (getMode() === 'playing') input.triggerMissile(); return; }
-        if (activePointerId === null) activePointerId = e.pointerId ?? 'mouse';
+        if (e.pointerType === 'touch' && getMode() === 'playing') {
+          const now = Date.now();
+          if (now - lastTapAt < 260 && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 48) {
+            input.triggerDash();
+            lastTapAt = 0;
+          } else {
+            lastTapAt = now; lastTapX = e.clientX; lastTapY = e.clientY;
+          }
+        }
+        if (activePointerId === null || e.pointerType === 'mouse') activePointerId = pid;
+        if (pid !== activePointerId) return;
         if (canvas.setPointerCapture && e.pointerId !== undefined) {
           try { canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
         }
-      } else if (activePointerId !== null && (e.pointerId ?? 'mouse') !== activePointerId) {
+      } else if (activePointerId === null || pid !== activePointerId) {
         return;
       }
       const p = toWorld(e.clientX, e.clientY);

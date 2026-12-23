@@ -1,6 +1,6 @@
 // Particle, shockwave, smoke ribbon, floating text, shake & hit-stop manager.
-const MAX_PARTICLES = 420;
-const MAX_TEXTS = 32;
+const MAX_PARTICLES = 560;
+const MAX_TEXTS = 36;
 
 export function createFx() {
   return {

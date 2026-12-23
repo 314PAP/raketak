@@ -1,8 +1,8 @@
-import { SECTORS } from './constants.js';
+import { SECTORS, DIFFICULTIES } from './constants.js';
 import { createAsteroid, createDrone, createMine, createGunship, createInterceptor } from './entities.js';
 import { createBoss } from './bosses.js';
 
-export const WAVE_DURATION = 26; // seconds before boss arrives each wave
+export const WAVE_DURATION = 24; // seconds before boss arrives each wave
 
 export function createWaveDirector() {
   return {
@@ -10,7 +10,7 @@ export function createWaveDirector() {
     waveTimer: 0,
     asteroidAcc: 0,
     enemyAcc: 0,
-    eventTimer: 6,
+    eventTimer: 5.5,
     bossSpawnedForWave: 0,
     bossTier: 0,
   };
@@ -21,7 +21,7 @@ export function resetWaveDirector(wd) {
   wd.waveTimer = 0;
   wd.asteroidAcc = 0;
   wd.enemyAcc = 0;
-  wd.eventTimer = 5.5;
+  wd.eventTimer = 5.0;
   wd.bossSpawnedForWave = 0;
   wd.bossTier = 0;
 }
@@ -32,6 +32,13 @@ export function sectorIndexForWave(wave) {
 
 export function updateWaveDirector(wd, dt, state, rng, fx, emit, addBanner) {
   wd.timer += dt;
+  const enemyMul = (DIFFICULTIES[state.difficulty] || DIFFICULTIES.arcade).enemyMul;
+  const pushEnemy = (e, w) => {
+    e.hp = Math.max(1, Math.round(e.hp * enemyMul));
+    if (w >= 5 && rng() < 0.18) { e.elite = true; e.hp = Math.round(e.hp * 1.45); e.score = Math.round(e.score * 1.6); }
+    e.maxHp = e.hp;
+    state.enemies.push(e);
+  };
 
   // During boss fight, keep light asteroid pressure so action stays lively
   if (state.boss) {
@@ -52,7 +59,6 @@ export function updateWaveDirector(wd, dt, state, rng, fx, emit, addBanner) {
   const w = state.wave;
   const widthFactor = Math.max(1, state.worldW / 540);
 
-  // Trigger boss warning near end of wave
   if (wd.waveTimer >= WAVE_DURATION - 3.2 && wd.bossSpawnedForWave < w && state.bossWarning <= 0) {
     state.bossWarning = 3.2;
     addBanner('POZOR: BOSS SE BLÍŽÍ!', '#ff6070', 3.0);
@@ -63,67 +69,65 @@ export function updateWaveDirector(wd, dt, state, rng, fx, emit, addBanner) {
     state.bossWarning -= dt;
     if (state.bossWarning <= 0) {
       wd.bossSpawnedForWave = w;
-      state.boss = createBoss(wd.bossTier, state.worldW);
+      const b = createBoss(wd.bossTier, state.worldW);
+      b.hp = Math.round(b.hp * enemyMul);
+      b.maxHp = b.hp;
+      state.boss = b;
       wd.bossTier++;
       return;
     }
   }
 
-  // Regular asteroids (including ore & volatile plasma cores)
-  const astRate = (0.95 + w * 0.24) * widthFactor;
+  const astRate = (0.95 + w * 0.22) * widthFactor;
   wd.asteroidAcc += dt * astRate;
   while (wd.asteroidAcc >= 1) {
     wd.asteroidAcc -= 1;
-    const r = 15 + rng() * (22 + Math.min(10, w * 1.5));
+    const r = 15 + rng() * (22 + Math.min(10, w * 1.4));
     const x = r + rng() * (state.worldW - 2 * r);
     const kRoll = rng();
-    const kind = kRoll < 0.17 ? 'ore' : (kRoll < 0.28 && w >= 1) ? 'volatile' : 'rock';
-    const vy = (108 + w * 18) * (0.8 + rng() * 0.48);
-    const vx = (rng() - 0.5) * (24 + w * 6);
+    const kind = kRoll < 0.17 ? 'ore' : (kRoll < 0.29 && w >= 1) ? 'volatile' : 'rock';
+    const vy = (108 + w * 16) * (0.8 + rng() * 0.48);
+    const vx = (rng() - 0.5) * (24 + w * 5);
     state.asteroids.push(createAsteroid(rng, x, -r - 12, r, vy, kind, vx));
   }
 
-  // Enemy ships (drones, mines, interceptors, gunships)
-  if (wd.waveTimer > 2.5) {
-    const enemyRate = (0.28 + w * 0.11) * Math.min(1.45, widthFactor);
+  if (wd.waveTimer > 2.2) {
+    const enemyRate = (0.3 + w * 0.11) * Math.min(1.45, widthFactor);
     wd.enemyAcc += dt * enemyRate;
     if (wd.enemyAcc >= 1 && state.enemies.length < 8 + w) {
       wd.enemyAcc -= 1;
       const roll = rng();
       const pad = 44;
       const x = pad + rng() * (state.worldW - pad * 2);
-      if (roll < 0.38) {
-        state.enemies.push(createDrone(rng, x, -32, w));
-      } else if (roll < 0.65) {
-        state.enemies.push(createMine(rng, x, -28, w));
-      } else if (roll < 0.84 && w >= 2) {
-        state.enemies.push(createInterceptor(rng, x, -38, w));
-      } else {
-        state.enemies.push(createGunship(rng, x, -48, w));
-      }
+      if (roll < 0.36) pushEnemy(createDrone(rng, x, -32, w), w);
+      else if (roll < 0.63) pushEnemy(createMine(rng, x, -28, w), w);
+      else if (roll < 0.84 && w >= 2) pushEnemy(createInterceptor(rng, x, -38, w), w);
+      else pushEnemy(createGunship(rng, x, -48, w), w);
     }
   }
 
-  // Mini formations every ~7s for memorable arcade pacing
   wd.eventTimer -= dt;
   if (wd.eventTimer <= 0 && state.bossWarning <= 0) {
-    wd.eventTimer = Math.max(5.5, 9.2 - w * 0.4);
+    wd.eventTimer = Math.max(5.2, 8.8 - w * 0.35);
     const fRoll = rng();
-    if (fRoll < 0.42) {
+    if (fRoll < 0.35) {
       const cx = 110 + rng() * Math.max(60, state.worldW - 220);
       const count = Math.min(5, 3 + Math.floor(w / 2));
       for (let i = 0; i < count; i++) {
         const offset = i - Math.floor(count / 2);
         const d = createDrone(rng, cx + offset * 48, -32 - Math.abs(offset) * 34, w);
         d.targetY = 120 + Math.abs(offset) * 28;
-        state.enemies.push(d);
+        pushEnemy(d, w);
       }
-    } else if (fRoll < 0.75) {
+    } else if (fRoll < 0.62) {
       const cx = 90 + rng() * Math.max(80, state.worldW - 180);
       for (let i = 0; i < 3; i++) {
         const x = Math.max(30, Math.min(state.worldW - 30, cx + (i - 1) * 58));
-        const kind = i === 1 ? 'volatile' : 'ore';
-        state.asteroids.push(createAsteroid(rng, x, -36 - i * 24, 24 + rng() * 10, 125 + w * 14, kind, (i - 1) * 18));
+        state.asteroids.push(createAsteroid(rng, x, -36 - i * 24, 24 + rng() * 10, 125 + w * 14, i === 1 ? 'volatile' : 'ore', (i - 1) * 18));
+      }
+    } else if (fRoll < 0.82 && w >= 3) {
+      for (const side of [-1, 1]) {
+        pushEnemy(createInterceptor(rng, state.worldW / 2 + side * (state.worldW * 0.32), -36, w), w);
       }
     } else {
       const gap = 1 + Math.floor(rng() * 4);
@@ -131,7 +135,7 @@ export function updateWaveDirector(wd, dt, state, rng, fx, emit, addBanner) {
       for (let i = 0; i < cols; i++) {
         if (i === gap || i === gap + 1) continue;
         const x = ((i + 0.5) / cols) * state.worldW;
-        state.enemies.push(createMine(rng, x, -26 - (i % 2) * 18, w));
+        pushEnemy(createMine(rng, x, -26 - (i % 2) * 18, w), w);
       }
     }
   }
