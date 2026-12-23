@@ -19,39 +19,46 @@
 <canvas id="game" width="560" height="720" style="touch-action: none"></canvas>
 
 <header id="hud" class="hud hidden" aria-label="Stav hry">
-  <div class="hud-left">
-    <div class="hud-score-row">
+  <div class="hud-row hud-row-top">
+    <div class="hud-score-cluster">
       <span id="hud-score" class="hud-score">0</span>
       <div class="combo-wrap">
         <span id="hud-combo" class="hud-combo">×1</span>
         <div class="combo-track"><div id="combo-fill" class="combo-fill"></div></div>
       </div>
-      <div class="xp-row">
-        <span id="xp-label" class="xp-label">Úr.1</span>
-        <div class="xp-track"><div id="xp-fill" class="xp-fill"></div></div>
-        <div class="xp-track od-track"><div id="od-fill" class="od-fill"></div></div>
-      </div>
-    </div>
-    <div class="wave-row">
-      <span id="hud-wave" class="hud-meta">V1 · Hluboká orbita</span>
-      <div class="wave-track" aria-hidden="true"><div id="wave-fill" class="wave-fill"></div></div>
-      <span id="challenge-line" class="challenge-line"></span>
       <span id="hud-best" class="hud-meta hud-best">Rekord 0</span>
     </div>
-  </div>
-  <div class="hud-right">
-    <div class="hp-row">
+    <div class="hp-chip">
       <div id="hp-pips" class="hp-pips" aria-hidden="true"></div>
-      <span id="hud-hp" class="hud-meta hud-hp-txt">4/4 · Š1</span>
+      <span id="hud-hp" class="hud-hp-txt">4/4 · Š1</span>
     </div>
-    <div class="hud-meta-actions">
-      <span id="hud-weapon" class="hud-wep-pill">PLZ Lv1</span>
-      <div class="hud-actions">
-        <button id="btn-mute" type="button" class="hud-btn" aria-pressed="false">Zvuk</button>
-        <button id="btn-pause" type="button" class="hud-btn">Pauza</button>
+  </div>
+  <div class="hud-row hud-row-sub">
+    <div class="hud-prog-cluster">
+      <span id="xp-label" class="xp-badge">LV 1</span>
+      <div class="mini-bars" aria-hidden="true">
+        <div class="xp-track"><div id="xp-fill" class="xp-fill"></div></div>
+        <div class="od-track"><div id="od-fill" class="od-fill"></div></div>
+      </div>
+      <div class="wave-chip">
+        <span id="hud-wave" class="hud-wave-txt">V1<span class="wave-sector"> · Hluboká orbita</span></span>
+        <div class="wave-track" aria-hidden="true"><div id="wave-fill" class="wave-fill"></div></div>
       </div>
     </div>
+    <div class="hud-ctrl-cluster">
+      <span id="hud-weapon" class="hud-wep-chip" style="--wcol:#48c6ff">PLZ 1</span>
+      <button id="btn-mute" type="button" class="hud-btn hud-btn-mute" aria-pressed="false" aria-label="Ztlumit zvuk">
+        <svg class="hud-ico ico-on" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3.2L10.5 4v12l-4.3-3.5H3z" fill="currentColor"/><path d="M13.3 7.2a4.2 4.2 0 0 1 0 5.6M15.6 5a7.2 7.2 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <svg class="hud-ico ico-off" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3.2L10.5 4v12l-4.3-3.5H3z" fill="currentColor"/><path d="M13 7.5 17 12.5M17 7.5l-4 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span class="hud-btn-label">Zvuk</span>
+      </button>
+      <button id="btn-pause" type="button" class="hud-btn hud-btn-pause" aria-label="Pozastavit hru">
+        <svg class="hud-ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="4" width="3.5" height="12" rx="1.2" fill="currentColor"/><rect x="11.5" y="4" width="3.5" height="12" rx="1.2" fill="currentColor"/></svg>
+        <span class="hud-btn-label">Pauza</span>
+      </button>
+    </div>
   </div>
+  <div id="challenge-line" class="challenge-line hidden"></div>
 </header>
 
 <div id="boss-hud" class="boss-hud hidden" aria-live="polite">
@@ -68,6 +75,7 @@
 
 <aside id="left-dock" class="left-dock hidden" aria-label="Zbraně a speciální střely">
   <div id="weapon-dock" class="weapon-dock"></div>
+  <div class="dock-sep" aria-hidden="true"></div>
   <div class="special-stack">
     <button id="btn-dash" type="button" class="action-btn" style="--btn-color:#48c6ff" aria-label="Fázový úhyb">
       <svg class="dash-ring" viewBox="0 0 60 60" aria-hidden="true">

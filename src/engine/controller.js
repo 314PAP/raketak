@@ -43,7 +43,7 @@ export function startArcade(doc = document, win = window) {
   const hangarModal = el('hangar-modal');
 
   function resize() {
-    const w = Math.max(320, win.innerWidth);
+    const w = Math.max(240, win.innerWidth);
     const h = Math.max(320, win.innerHeight);
     const dpr = Math.min(2, win.devicePixelRatio || 1);
     canvas.width = Math.round(w * dpr);
@@ -66,6 +66,16 @@ export function startArcade(doc = document, win = window) {
   );
   const hud = createHudController({ doc, sim, audio, career, input });
 
+  function syncMuteUi(muted) {
+    if (!btnMute) return;
+    btnMute.classList.toggle('is-muted', muted);
+    btnMute.setAttribute('aria-pressed', String(muted));
+    btnMute.setAttribute('aria-label', muted ? 'Zapnout zvuk' : 'Ztlumit zvuk');
+    const lbl = btnMute.querySelector('.hud-btn-label');
+    if (lbl) lbl.textContent = muted ? 'Ticho' : 'Zvuk';
+    else btnMute.textContent = muted ? 'Ticho' : 'Zvuk';
+  }
+
   function openHangar() { hud.renderHangar(); hangarModal?.classList.remove('hidden'); }
   function closeHangar() { hangarModal?.classList.add('hidden'); }
 
@@ -83,11 +93,7 @@ export function startArcade(doc = document, win = window) {
   el('btn-play-again')?.addEventListener('click', () => { audio.unlock(); sim.restart(); hud.syncUi(true); });
   el('btn-menu-over')?.addEventListener('click', () => { sim.toTitle(); hud.renderShipButtons(); hud.syncUi(true); });
   btnPause?.addEventListener('click', () => { audio.unlock(); sim.togglePause(); hud.syncUi(true); });
-  btnMute?.addEventListener('click', () => {
-    const m = audio.toggleMute();
-    if (btnMute) btnMute.textContent = m ? 'Ztlumeno' : 'Zvuk';
-    btnMute?.setAttribute('aria-pressed', String(m));
-  });
+  btnMute?.addEventListener('click', () => syncMuteUi(audio.toggleMute()));
 
   win.addEventListener('resize', resize);
   win.addEventListener('blur', () => { if (sim.state.mode === 'playing') sim.pause(); });
@@ -101,10 +107,7 @@ export function startArcade(doc = document, win = window) {
 
   function stepFrame() {
     const acts = input.consumeActions();
-    if (acts.mute) {
-      const m = audio.toggleMute();
-      if (btnMute) btnMute.textContent = m ? 'Ztlumeno' : 'Zvuk';
-    }
+    if (acts.mute) syncMuteUi(audio.toggleMute());
     if (acts.pause) { sim.togglePause(); hud.syncUi(true); }
     if (acts.upgradeIdx !== null && sim.state.mode === 'levelup' && sim.state.pendingUpgrades) {
       const up = sim.state.pendingUpgrades[acts.upgradeIdx];

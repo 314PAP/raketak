@@ -224,20 +224,25 @@ export function createHudController({ doc, sim, audio, career, input }) {
         hudCombo.classList.toggle('fever', st.combo >= 6);
       }
       if (comboFill) comboFill.style.width = st.combo > 1 ? `${Math.max(0, Math.round((st.comboTimer / COMBO_DURATION) * 100))}%` : '0%';
-      if (hudWave) hudWave.textContent = `V${st.wave} · ${SECTORS[st.sectorIdx].name}`;
+      if (hudWave) hudWave.innerHTML = `V${st.wave}<span class="wave-sector"> · ${SECTORS[st.sectorIdx].name}</span>`;
       if (waveFill) waveFill.style.width = `${Math.round((st.boss ? 1 : (st.waveProgress || 0)) * 100)}%`;
       if (hudBest) hudBest.textContent = `Rekord ${st.best.toLocaleString('cs-CZ')}`;
       if (hudHp) hudHp.textContent = `${sh.hp}/${sh.maxHp} · Š${sh.shield}`;
       renderHpPips(sh);
       const wt = WEAPON_TYPES[sh.weaponType] || WEAPON_TYPES.plasma;
-      if (hudWeapon) hudWeapon.textContent = `${wt.short} Lv${sh.weaponLevel}${sh.overchargeTimer > 0 ? ' · OD' : ''}`;
+      if (hudWeapon) {
+        hudWeapon.textContent = `${wt.short} ${sh.weaponLevel}${sh.overchargeTimer > 0 ? '★' : ''}`;
+        hudWeapon.style.setProperty('--wcol', sh.overchargeTimer > 0 ? '#ffe57a' : wt.color);
+      }
       if (xpFill) xpFill.style.width = `${Math.min(100, Math.round((st.xp / Math.max(1, st.xpNext)) * 100))}%`;
-      if (xpLabel) xpLabel.textContent = `Úr.${st.playerLevel}`;
+      if (xpLabel) xpLabel.textContent = `LV ${st.playerLevel}`;
       if (odFill) odFill.style.width = sh.overchargeTimer > 0 ? `${Math.round((sh.overchargeTimer / 6.2) * 100)}%` : `${Math.round(st.overdrive || 0)}%`;
       if (challengeLine) {
-        challengeLine.textContent = st.challenge
+        const showCh = Boolean(st.challenge && !st.boss);
+        challengeLine.textContent = showCh
           ? `${st.challenge.label} ${Math.min(st.challenge.progress, st.challenge.goal)}/${st.challenge.goal}`
           : '';
+        challengeLine.classList.toggle('hidden', !showCh);
       }
       if (missileCount) missileCount.textContent = `${sh.missiles}`;
       if (empCount) empCount.textContent = `${sh.emp}`;
@@ -259,7 +264,7 @@ export function createHudController({ doc, sim, audio, career, input }) {
 
       // Ghost out left dock smoothly when player ship flies behind left-side buttons
       if (leftDock) {
-        const nearLeftDock = st.mode === 'playing' && sh.x < 96 && sh.y > st.worldH * 0.24 && sh.y < st.worldH * 0.86;
+        const nearLeftDock = st.mode === 'playing' && sh.x < 78 && sh.y > st.worldH * 0.22 && sh.y < st.worldH * 0.88;
         leftDock.classList.toggle('ghosted', nearLeftDock);
       }
       syncWeaponDock();
