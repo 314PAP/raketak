@@ -208,7 +208,7 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
     ctx.strokeStyle = `rgba(255, 92, 114, ${0.35 + Math.sin(state.time * 12) * 0.25})`;
     ctx.lineWidth = 2;
     ctx.setLineDash([10, 8]);
-    ctx.beginPath(); ctx.arc(worldW / 2, 128, 52, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(worldW / 2, 174, 52, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
   }
 

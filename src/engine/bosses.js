@@ -16,7 +16,7 @@ export function createBoss(tier, worldW) {
     tier,
     x: worldW / 2,
     y: -130,
-    targetY: 128,
+    targetY: 174,
     r: arch.id === 'omega' || arch.id === 'singularity' ? 68 : arch.id === 'void' || arch.id === 'solar' || arch.id === 'hydra' ? 62 : 56,
     w: wide ? 176 : 154,
     h: 98,
@@ -132,7 +132,7 @@ export function updateBoss(boss, dt, state, fx, rng, emit, onRemoved) {
   const freq = boss.archId === 'valkyra' ? 0.96 : boss.archId === 'cryo' ? 0.82 : 0.6;
   const speedMul = 1 + (boss.phase - 1) * 0.28;
   const tx = state.worldW / 2 + Math.sin(boss.age * freq * speedMul) * amp;
-  const ty = boss.targetY + Math.sin(boss.age * 1.4) * (boss.archId === 'valkyra' ? 28 : 16);
+  const ty = boss.targetY + Math.sin(boss.age * 1.4) * (boss.archId === 'valkyra' ? 14 : 10);
   boss.x += (tx - boss.x) * Math.min(1, dt * 3.8);
   boss.y += (ty - boss.y) * Math.min(1, dt * 3.2);
   boss.x = clamp(boss.x, pad * 0.78, state.worldW - pad * 0.78);

@@ -26,28 +26,30 @@
         <span id="hud-combo" class="hud-combo">×1</span>
         <div class="combo-track"><div id="combo-fill" class="combo-fill"></div></div>
       </div>
+      <div class="xp-row">
+        <span id="xp-label" class="xp-label">Úr.1</span>
+        <div class="xp-track"><div id="xp-fill" class="xp-fill"></div></div>
+        <div class="xp-track od-track"><div id="od-fill" class="od-fill"></div></div>
+      </div>
     </div>
     <div class="wave-row">
-      <span id="hud-wave" class="hud-meta">Vlna 1 · Hluboká orbita</span>
+      <span id="hud-wave" class="hud-meta">V1 · Hluboká orbita</span>
       <div class="wave-track" aria-hidden="true"><div id="wave-fill" class="wave-fill"></div></div>
+      <span id="challenge-line" class="challenge-line"></span>
+      <span id="hud-best" class="hud-meta hud-best">Rekord 0</span>
     </div>
-    <span id="hud-best" class="hud-meta">Rekord 0</span>
-    <div class="xp-row">
-      <span id="xp-label" class="xp-label">Úr. 1</span>
-      <div class="xp-track"><div id="xp-fill" class="xp-fill"></div></div>
-      <div class="xp-track od-track"><div id="od-fill" class="od-fill"></div></div>
-    </div>
-    <span id="challenge-line" class="challenge-line"></span>
   </div>
   <div class="hud-right">
     <div class="hp-row">
       <div id="hp-pips" class="hp-pips" aria-hidden="true"></div>
-      <span id="hud-hp" class="hud-meta" style="color:#eef5ff;font-weight:600">Trup 4/4 · Štít 1</span>
+      <span id="hud-hp" class="hud-meta hud-hp-txt">4/4 · Š1</span>
     </div>
-    <span id="hud-weapon" class="hud-meta">Plazma Lv 1</span>
-    <div class="hud-actions">
-      <button id="btn-mute" type="button" class="hud-btn" aria-pressed="false">Zvuk</button>
-      <button id="btn-pause" type="button" class="hud-btn">Pauza</button>
+    <div class="hud-meta-actions">
+      <span id="hud-weapon" class="hud-wep-pill">PLZ Lv1</span>
+      <div class="hud-actions">
+        <button id="btn-mute" type="button" class="hud-btn" aria-pressed="false">Zvuk</button>
+        <button id="btn-pause" type="button" class="hud-btn">Pauza</button>
+      </div>
     </div>
   </div>
 </header>
@@ -93,11 +95,13 @@
 </aside>
 
 <section id="title-overlay" class="overlay" aria-label="Hlavní menu">
-  <div class="panel menu-panel">
+  <div class="panel menu-panel panel--title">
     <div class="title-head">
-      <svg class="title-crest" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 31 18 45 31 33 34 29 42 24 35 19 42 15 34 3 31 17 18Z" fill="#48c6ff" fill-opacity="0.22" stroke="#8cd6ff" stroke-width="2"/><circle cx="24" cy="21" r="4" fill="#ffe57a"/></svg>
+      <div class="title-brand">
+        <svg class="title-crest" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 31 18 45 31 33 34 29 42 24 35 19 42 15 34 3 31 17 18Z" fill="#48c6ff" fill-opacity="0.22" stroke="#8cd6ff" stroke-width="2"/><circle cx="24" cy="21" r="4" fill="#ffe57a"/></svg>
+        <h1 class="title-mark">RAKEŤÁK</h1>
+      </div>
       <p id="title-best" class="best-line">Rekord 0 · Nejlepší vlna 1</p>
-      <h1 class="title-mark">RAKEŤÁK</h1>
       <p class="subtitle">16 sektorů · 8 bossů · 4 lodě · 15 vylepšení</p>
     </div>
     <div id="ship-list" class="ship-grid" role="group" aria-label="Výběr lodi"></div>
@@ -105,47 +109,52 @@
     <button id="btn-play" type="button" class="primary-btn">Hrát</button>
     <div class="btn-split">
       <button id="btn-hangar" type="button" class="secondary-btn">Odznaky a nastavení</button>
-      <button id="btn-install-title" type="button" class="secondary-btn install-btn hidden">Nainstalovat aplikaci</button>
+      <button id="btn-install-title" type="button" class="secondary-btn install-btn hidden">Nainstalovat</button>
     </div>
-    <p class="controls-line">Pohyb pravým palcem / myší / šipkami · Zbraně a rakety vlevo (1–4, E, Q)</p>
+    <p class="controls-line">Ovládání palcem / myší / šipkami · Zbraně a rakety vlevo</p>
   </div>
 </section>
 
 <section id="levelup-overlay" class="overlay hidden" aria-label="Vyber vylepšení">
-  <div class="panel">
-    <h2 style="margin:0 0 6px;font-size:28px;color:var(--amber)">Nová úroveň!</h2>
-    <p class="subtitle">Vyber si jedno vylepšení lodi (klepni nebo klávesa 1–3):</p>
+  <div class="panel panel--levelup">
+    <span class="menu-kicker kicker-amber">VYLEPŠENÍ SYSTÉMŮ</span>
+    <h2 class="menu-title title-amber">Nová úroveň!</h2>
+    <p class="subtitle">Vyber si modul pro okamžitou instalaci:</p>
     <div id="upgrade-list" class="upgrade-list"></div>
   </div>
 </section>
 
 <section id="pause-overlay" class="overlay hidden" aria-label="Hra pozastavena">
-  <div class="panel">
-    <h2 style="margin:0 0 6px;font-size:30px">Pauza</h2>
-    <p class="subtitle">Oddechni si a vrať se do boje.</p>
+  <div class="panel panel--pause">
+    <span class="menu-kicker">TAKTICKÝ POHOTOVOSTNÍ REŽIM</span>
+    <h2 class="menu-title">Pauza</h2>
+    <p class="subtitle">Letové systémy jsou stabilizované.</p>
     <div class="btn-row">
       <button id="btn-resume" type="button" class="primary-btn">Pokračovat</button>
-      <button id="btn-hangar-pause" type="button" class="secondary-btn">Odznaky a nastavení</button>
-      <button id="btn-install-pause" type="button" class="secondary-btn install-btn hidden">Nainstalovat aplikaci</button>
-      <button id="btn-restart-pause" type="button" class="secondary-btn">Restartovat</button>
-      <button id="btn-menu-pause" type="button" class="secondary-btn">Hlavní menu</button>
+      <div class="btn-split">
+        <button id="btn-hangar-pause" type="button" class="secondary-btn">Odznaky a nastavení</button>
+        <button id="btn-install-pause" type="button" class="secondary-btn install-btn hidden">Nainstalovat</button>
+        <button id="btn-restart-pause" type="button" class="secondary-btn">Restartovat</button>
+        <button id="btn-menu-pause" type="button" class="secondary-btn">Hlavní menu</button>
+      </div>
     </div>
   </div>
 </section>
 
 <section id="gameover-overlay" class="overlay hidden" aria-label="Konec hry">
-  <div class="panel">
-    <h2 style="margin:0 0 6px;font-size:32px">Konec hry</h2>
+  <div class="panel panel--over">
+    <span class="menu-kicker kicker-danger">HLÁŠENÍ MISE</span>
+    <h2 class="menu-title title-danger">Konec hry</h2>
     <div class="stats-grid">
       <div class="stat"><strong id="ov-score">0</strong><span>Skóre</span></div>
-      <div class="stat"><strong id="ov-best" style="color:var(--amber)">0</strong><span>Nejlepší</span></div>
+      <div class="stat stat-gold"><strong id="ov-best">0</strong><span>Nejlepší</span></div>
       <div class="stat"><strong id="ov-wave">1</strong><span>Vlna</span></div>
       <div class="stat"><strong id="ov-kills">0</strong><span>Zničeno</span></div>
       <div class="stat"><strong id="ov-bosses">0</strong><span>Bossové</span></div>
       <div class="stat"><strong id="ov-combo">×1</strong><span>Max kombo</span></div>
     </div>
     <div id="lb-list" class="lb-box" aria-label="Nejlepší pokusy"></div>
-    <div class="btn-row">
+    <div class="btn-split">
       <button id="btn-play-again" type="button" class="primary-btn">Hrát znovu</button>
       <button id="btn-menu-over" type="button" class="secondary-btn">Hlavní menu</button>
     </div>
@@ -153,24 +162,26 @@
 </section>
 
 <section id="hangar-modal" class="overlay modal-z hidden" aria-label="Odznaky a nastavení">
-  <div class="panel">
-    <h2 style="margin:0 0 4px;font-size:24px">Odznaky a nastavení</h2>
-    <p id="career-stats" class="subtitle" style="margin-bottom:8px"></p>
+  <div class="panel panel--hangar">
+    <span class="menu-kicker">PALUBNÍ HANGÁR</span>
+    <h2 class="menu-title">Odznaky a nastavení</h2>
+    <p id="career-stats" class="subtitle"></p>
     <div id="badge-grid" class="badge-grid"></div>
-    <div class="btn-split" style="margin-bottom:10px">
+    <div class="btn-split">
       <button id="btn-toggle-haptics" type="button" class="secondary-btn">Vibrace: Zap</button>
       <button id="btn-toggle-offset" type="button" class="secondary-btn">Posun nad prstem: Zap</button>
     </div>
-    <div class="btn-row" style="margin-top:8px">
-      <button id="btn-check-update" type="button" class="secondary-btn">Zkontrolovat aktualizaci</button>
+    <div class="btn-split" style="margin-top:8px">
+      <button id="btn-check-update" type="button" class="secondary-btn">Aktualizace</button>
       <button id="btn-hangar-close" type="button" class="primary-btn">Zavřít</button>
     </div>
   </div>
 </section>
 
 <section id="ios-install-modal" class="overlay modal-z hidden" aria-label="Instalace na iOS">
-  <div class="panel">
-    <h2 style="margin:0 0 6px;font-size:24px">Instalace na iPhone / iPad</h2>
+  <div class="panel panel--ios">
+    <span class="menu-kicker">INSTALACE APLIKACE</span>
+    <h2 class="menu-title">iPhone / iPad</h2>
     <ol class="ios-steps">
       <li>Klepněte na tlačítko <strong>Sdílet</strong> v liště Safari.</li>
       <li>Posuňte nabídku dolů a vyberte <strong>Přidat na plochu</strong>.</li>

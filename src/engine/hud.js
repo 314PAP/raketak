@@ -82,7 +82,7 @@ export function createHudController({ doc, sim, audio, career, input }) {
       b.type = 'button';
       b.className = `ship-card${sim.state.selectedShip === id ? ' active' : ''}`;
       b.style.setProperty('--accent', sp.accent);
-      b.innerHTML = `${SHIP_ICONS[id] || ''}<strong>${sp.name}</strong><span>${sp.role}</span><small>Trup ${sp.maxHp} · Štít ${sp.maxShield + extraSh}</small>`;
+      b.innerHTML = `${SHIP_ICONS[id] || ''}<div class="ship-meta"><strong>${sp.name}</strong><span>${sp.role}</span><small>Trup ${sp.maxHp} · Štít ${sp.maxShield + extraSh}</small></div>`;
       b.addEventListener('click', () => {
         audio.unlock(); audio.gem(3); career.vibrate(10);
         sim.selectShip(id); renderShipButtons();
@@ -224,19 +224,19 @@ export function createHudController({ doc, sim, audio, career, input }) {
         hudCombo.classList.toggle('fever', st.combo >= 6);
       }
       if (comboFill) comboFill.style.width = st.combo > 1 ? `${Math.max(0, Math.round((st.comboTimer / COMBO_DURATION) * 100))}%` : '0%';
-      if (hudWave) hudWave.textContent = `Vlna ${st.wave} · ${SECTORS[st.sectorIdx].name}`;
+      if (hudWave) hudWave.textContent = `V${st.wave} · ${SECTORS[st.sectorIdx].name}`;
       if (waveFill) waveFill.style.width = `${Math.round((st.boss ? 1 : (st.waveProgress || 0)) * 100)}%`;
       if (hudBest) hudBest.textContent = `Rekord ${st.best.toLocaleString('cs-CZ')}`;
-      if (hudHp) hudHp.textContent = `${sh.hp}/${sh.maxHp} · Štít ${sh.shield}`;
+      if (hudHp) hudHp.textContent = `${sh.hp}/${sh.maxHp} · Š${sh.shield}`;
       renderHpPips(sh);
       const wt = WEAPON_TYPES[sh.weaponType] || WEAPON_TYPES.plasma;
-      if (hudWeapon) hudWeapon.textContent = `${wt.name} Lv ${sh.weaponLevel}${sh.overchargeTimer > 0 ? ' · Přetížení' : ''}`;
+      if (hudWeapon) hudWeapon.textContent = `${wt.short} Lv${sh.weaponLevel}${sh.overchargeTimer > 0 ? ' · OD' : ''}`;
       if (xpFill) xpFill.style.width = `${Math.min(100, Math.round((st.xp / Math.max(1, st.xpNext)) * 100))}%`;
-      if (xpLabel) xpLabel.textContent = `Úr. ${st.playerLevel}`;
+      if (xpLabel) xpLabel.textContent = `Úr.${st.playerLevel}`;
       if (odFill) odFill.style.width = sh.overchargeTimer > 0 ? `${Math.round((sh.overchargeTimer / 6.2) * 100)}%` : `${Math.round(st.overdrive || 0)}%`;
       if (challengeLine) {
         challengeLine.textContent = st.challenge
-          ? `Úkol: ${st.challenge.label} ${Math.min(st.challenge.progress, st.challenge.goal)}/${st.challenge.goal}`
+          ? `${st.challenge.label} ${Math.min(st.challenge.progress, st.challenge.goal)}/${st.challenge.goal}`
           : '';
       }
       if (missileCount) missileCount.textContent = `${sh.missiles}`;
@@ -259,7 +259,7 @@ export function createHudController({ doc, sim, audio, career, input }) {
 
       // Ghost out left dock smoothly when player ship flies behind left-side buttons
       if (leftDock) {
-        const nearLeftDock = st.mode === 'playing' && sh.x < 118 && sh.y > st.worldH - 430;
+        const nearLeftDock = st.mode === 'playing' && sh.x < 96 && sh.y > st.worldH * 0.24 && sh.y < st.worldH * 0.86;
         leftDock.classList.toggle('ghosted', nearLeftDock);
       }
       syncWeaponDock();

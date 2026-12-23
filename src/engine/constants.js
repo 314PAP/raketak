@@ -1,6 +1,6 @@
 export const DT = 1 / 60;
 export const VIRTUAL_H = 720;
-export const MIN_VIRTUAL_W = 405;
+export const MIN_VIRTUAL_W = 330;
 export const MAX_VIRTUAL_W = 980;
 export const MAX_WEAPON_LEVEL = 5;
 export const COMBO_DURATION = 4.2;
