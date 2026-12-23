@@ -1,17 +1,18 @@
 import { SECTORS, DIFFICULTIES } from './constants.js';
-import { createAsteroid, createDrone, createMine, createGunship, createInterceptor, createPickup } from './entities.js';
+import { createAsteroid, createDrone, createMine, createGunship, createInterceptor, createPickup, createGem } from './entities.js';
 import { createBoss } from './bosses.js';
 
 export const WAVE_DURATION = 24; // seconds before boss arrives each wave
+export const DODGE_DURATION = 20; // seconds for non-shooting asteroid dodge waves
 
-export function pickWaveEvent(wave) {
+export function pickWaveEvent(wave, gameMode = 'campaign') {
+  if (gameMode === 'dodge') return 'dodge';
   if (wave < 2) return 'standard';
-  const m = wave % 5;
-  if (m === 2) return 'convoy';
-  if (m === 3) return 'meteorstorm';
-  if (m === 4) return 'ionstorm';
-  if (m === 0) return 'elitesquad';
-  return 'standard';
+  const m = wave % 4;
+  if (m === 3) return 'dodge';
+  if (m === 0) return 'ionstorm';
+  if (m === 1) return 'elitesquad';
+  return wave % 8 === 2 ? 'convoy' : 'meteorstorm';
 }
 
 export function createWaveDirector() {
@@ -62,13 +63,51 @@ export function updateWaveDirector(wd, dt, state, rng, fx, emit, addBanner) {
       const kind = rng() < 0.22 ? 'ore' : rng() < 0.34 ? 'volatile' : 'rock';
       state.asteroids.push(createAsteroid(rng, x, -r - 10, r, 115 + rng() * 55, kind, (rng() - 0.5) * 28));
     }
-    return;
+    return null;
   }
 
   wd.waveTimer += dt;
-  state.waveProgress = Math.min(1, wd.waveTimer / WAVE_DURATION);
   const w = state.wave;
   const widthFactor = Math.max(1, state.worldW / 540);
+
+  // Non-shooting asteroid dodge wave: timed corridor slalom, no shooters or boss
+  if (ev === 'dodge') {
+    state.waveProgress = Math.min(1, wd.waveTimer / DODGE_DURATION);
+    if (wd.waveTimer >= DODGE_DURATION) return 'dodgeCleared';
+
+    wd.asteroidAcc += dt * (2.25 + w * 0.28) * widthFactor;
+    while (wd.asteroidAcc >= 1 && state.asteroids.length < 38) {
+      wd.asteroidAcc -= 1;
+      const r = 16 + rng() * 19;
+      const x = r + rng() * (state.worldW - 2 * r);
+      const vy = (165 + w * 20) * (0.85 + rng() * 0.42);
+      const vx = (rng() - 0.5) * (46 + w * 6);
+      const kind = rng() < 0.22 ? 'ore' : 'rock';
+      state.asteroids.push(createAsteroid(rng, x, -r - 12, r, vy, kind, vx));
+    }
+
+    wd.eventTimer -= dt;
+    if (wd.eventTimer <= 0) {
+      wd.eventTimer = Math.max(1.5, 2.75 - w * 0.1);
+      const cols = Math.max(5, Math.floor(state.worldW / 76));
+      const safeCol = 1 + Math.floor(rng() * Math.max(1, cols - 2));
+      for (let i = 0; i < cols; i++) {
+        const x = ((i + 0.5) / cols) * state.worldW;
+        if (i === safeCol || i === safeCol - 1) {
+          if (state.gems.length < 110) {
+            const g = createGem(rng, x, -28, 60);
+            g.vx = 0; g.vy = 115;
+            state.gems.push(g);
+          }
+          continue;
+        }
+        state.asteroids.push(createAsteroid(rng, x, -28 - (i % 2) * 14, 18 + rng() * 8, 175 + w * 18, 'rock', 0));
+      }
+    }
+    return null;
+  }
+
+  state.waveProgress = Math.min(1, wd.waveTimer / WAVE_DURATION);
 
   if (wd.waveTimer >= WAVE_DURATION - 3.2 && wd.bossSpawnedForWave < w && state.bossWarning <= 0) {
     state.bossWarning = 3.2;
@@ -85,7 +124,7 @@ export function updateWaveDirector(wd, dt, state, rng, fx, emit, addBanner) {
       b.maxHp = b.hp;
       state.boss = b;
       wd.bossTier++;
-      return;
+      return null;
     }
   }
 

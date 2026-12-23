@@ -1,0 +1,69 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll(['name', 'score', 'wave', 'ship', 'ownerId', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'score', 'wave', 'ship', 'ownerId', 'updatedAt'])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 16
+        && data.name.matches('^[a-zA-Z0-9áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ _-]+$')
+        && data.score is int
+        && data.score >= 1
+        && data.score <= 999999999
+        && data.wave is int
+        && data.wave >= 1
+        && data.wave <= 999
+        && data.ship is string
+        && data.ship.size() >= 1
+        && data.ship.size() <= 20
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ownerId)
+        && data.updatedAt == request.time;
+    }
+
+    match /leaderboard/{entryId} {
+      allow get: if isValidId(entryId);
+      allow list: if request.query.limit != null && request.query.limit <= 20;
+      allow create: if isVerifiedUser()
+        && isValidId(entryId)
+        && entryId == request.auth.uid
+        && isValidLeaderboardEntry(incoming());
+      allow update: if isVerifiedUser()
+        && isValidId(entryId)
+        && entryId == request.auth.uid
+        && isValidLeaderboardEntry(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().score > existing().score
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'score', 'wave', 'ship', 'updatedAt']);
+      allow delete: if isVerifiedUser()
+        && isValidId(entryId)
+        && entryId == request.auth.uid;
+    }
+  }
+}

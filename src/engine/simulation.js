@@ -2,14 +2,14 @@ import {
   DT, VIRTUAL_H, MIN_VIRTUAL_W, MAX_VIRTUAL_W, COMBO_DURATION, MAX_COMBO,
   SHIPS, DIFFICULTIES, SECTORS, WEAPON_TYPES, WEAPON_ORDER, WAVE_EVENTS, mulberry32, clamp,
 } from './constants.js';
-import { createFx, resetFx, addText, updateFx } from './particles.js';
-import { createWaveDirector, resetWaveDirector, updateWaveDirector, WAVE_DURATION, pickWaveEvent } from './waves.js';
+import { createFx, resetFx, addText, addRing, updateFx } from './particles.js';
+import { createWaveDirector, resetWaveDirector, updateWaveDirector, WAVE_DURATION, DODGE_DURATION, pickWaveEvent, sectorIndexForWave } from './waves.js';
 import { updateBoss } from './bosses.js';
 import { firePrimary, launchMissileSalvo, triggerEmpNova, updateMissiles, computeAttractInput } from './weapons.js';
 import { createCombatHandlers } from './combat.js';
 import {
   loadSavedData, saveSavedData, pickChallenge, advanceChallenge,
-  triggerDash, checkNearMisses, restoreCheckpoint,
+  triggerDash, checkNearMisses, captureCheckpoint, restoreCheckpoint,
 } from './progression.js';
 
 export function createSimulation({ seed = 1337, storage = null, worldW = 540, reducedMotion = false } = {}) {
@@ -29,7 +29,8 @@ export function createSimulation({ seed = 1337, storage = null, worldW = 540, re
     best: saved.best, bestWave: saved.bestWave, totalKills: saved.totalKills,
     leaderboard: saved.leaderboard,
     kills: 0, bossesKilled: 0, nearMisses: 0, crits: 0,
-    wave: 1, sectorIdx: 0, waveEvent: 'standard',
+    wave: 1, sectorIdx: 0, waveEvent: 'standard', gameMode: 'campaign',
+    dodgeTime: 0, dodgeRemaining: 0, playerName: saved.playerName || '',
     checkpoint: saved.checkpoint || null,
     xp: 0, xpNext: 85, playerLevel: 1, pendingUpgrades: null,
     overdrive: 0, challenge: null,
@@ -40,6 +41,7 @@ export function createSimulation({ seed = 1337, storage = null, worldW = 540, re
     asteroids: [], enemies: [], bullets: [], missiles: [],
     enemyBullets: [], gems: [], pickups: [], ghosts: [],
   };
+  let dodgeScoreAcc = 0;
 
   function makeShip(shipId) {
     const sp = SHIPS[shipId] || SHIPS.valkyra;
@@ -100,14 +102,19 @@ export function createSimulation({ seed = 1337, storage = null, worldW = 540, re
     state.mode = targetMode;
     state.time = 0; state.score = 0; state.kills = 0; state.bossesKilled = 0;
     state.nearMisses = 0; state.crits = 0;
-    state.wave = 1; state.sectorIdx = 0; state.waveEvent = 'standard';
+    state.wave = 1; state.sectorIdx = 0;
+    state.waveEvent = targetMode === 'playing' && state.gameMode === 'dodge' ? 'dodge' : 'standard';
+    state.dodgeTime = 0; state.dodgeRemaining = state.waveEvent === 'dodge' ? DODGE_DURATION : 0;
+    dodgeScoreAcc = 0;
     state.xp = 0; state.xpNext = 85; state.playerLevel = 1; state.pendingUpgrades = null;
     state.overdrive = 0;
-    state.challenge = targetMode === 'playing' ? pickChallenge(rng) : null;
+    state.challenge = targetMode === 'playing' && state.gameMode !== 'dodge' ? pickChallenge(rng) : null;
     state.combo = 1; state.maxCombo = 1; state.comboTimer = 0;
     state.bossWarning = 0; state.boss = null;
     state.banner = targetMode === 'playing'
-      ? { text: `VLNA 1 · ${SECTORS[0].name}`, color: '#78c8ff', timer: 2.2, maxTimer: 2.2 }
+      ? (state.gameMode === 'dodge'
+        ? { text: 'ÚHYBOVÁ VÝZVA · JEN ÚHYB!', color: '#42f5cc', timer: 2.6, maxTimer: 2.6 }
+        : { text: `VLNA 1 · ${SECTORS[0].name}`, color: '#78c8ff', timer: 2.2, maxTimer: 2.2 })
       : null;
     state.ship = makeShip(state.selectedShip);
     state.asteroids.length = 0; state.enemies.length = 0; state.bullets.length = 0;
@@ -166,22 +173,55 @@ export function createSimulation({ seed = 1337, storage = null, worldW = 540, re
       if (s.shieldRegen >= 22 / (s.shieldRegenMul || 1)) { s.shieldRegen = 0; s.shield++; addText(fx, s.x, s.y - 34, 'ŠTÍT NABIT', '#7ce0ff', 15, 0.9); }
     }
 
+    const isDodge = !isTitle && state.waveEvent === 'dodge';
+    if (isDodge) {
+      state.dodgeTime += dt;
+      state.dodgeRemaining = Math.max(0, Math.ceil(DODGE_DURATION - wd.waveTimer));
+      dodgeScoreAcc += dt;
+      if (dodgeScoreAcc >= 0.25) {
+        dodgeScoreAcc -= 0.25;
+        awardScore(14 + state.wave * 4, undefined, undefined);
+      }
+    } else {
+      state.dodgeRemaining = 0;
+    }
+
     s.fireTimer -= dt;
-    if ((isTitle || ctl.fire !== false) && s.fireTimer <= 0) {
+    if (!isDodge && (isTitle || ctl.fire !== false) && s.fireTimer <= 0) {
       const wMul = (WEAPON_TYPES[s.weaponType] || WEAPON_TYPES.plasma).rateMul;
       const rate = (s.overchargeTimer > 0 ? 12.2 : 7.6) * s.fireRateMul * wMul * (1 + (s.weaponLevel - 1) * 0.06);
       s.fireTimer = 1 / rate;
       firePrimary(state, isTitle ? () => {} : emit);
     }
-    if (!isTitle && ctl.missile) launchMissileSalvo(state, fx, emit);
-    if (!isTitle && ctl.emp) triggerEmpNova(state, fx, rng, emit, combat.damageTarget);
+    if (!isTitle && !isDodge && ctl.missile) launchMissileSalvo(state, fx, emit);
+    if (!isTitle && !isDodge && ctl.emp) triggerEmpNova(state, fx, rng, emit, combat.damageTarget);
 
-    updateWaveDirector(wd, dt, state, rng, fx, isTitle ? () => {} : emit, addBanner);
+    const waveRes = updateWaveDirector(wd, dt, state, rng, fx, isTitle ? () => {} : emit, addBanner);
+    if (waveRes === 'dodgeCleared') {
+      const bonus = 550 + state.wave * 220;
+      awardScore(bonus, s.x, s.y - 44, '#42f5cc');
+      combat.grantXp(75);
+      if (s.shield < s.maxShield) s.shield++;
+      for (const a of state.asteroids) addRing(fx, a.x, a.y, 4, a.r + 18, 0.3, '#42f5cc', 2);
+      state.asteroids.length = 0;
+      state.wave++;
+      state.waveProgress = 0;
+      state.bestWave = Math.max(state.bestWave, state.wave);
+      state.sectorIdx = sectorIndexForWave(state.wave);
+      wd.waveTimer = 0;
+      state.waveEvent = pickWaveEvent(state.wave, state.gameMode);
+      if (state.gameMode === 'campaign' && state.mode !== 'title' && state.mode !== 'gameover') {
+        state.checkpoint = captureCheckpoint(state, wd.bossTier);
+      }
+      persist();
+      const evDef = WAVE_EVENTS[state.waveEvent] || WAVE_EVENTS.standard;
+      addBanner(evDef.banner || `VLNA ${state.wave} · ${SECTORS[state.sectorIdx].name}`, evDef.color || '#78f0c8', 3.0);
+    }
     if (state.boss) {
       const removed = updateBoss(state.boss, dt, state, fx, rng, isTitle ? () => {} : emit, () => {
-        state.waveEvent = pickWaveEvent(state.wave);
+        state.waveEvent = pickWaveEvent(state.wave, state.gameMode);
         const evDef = WAVE_EVENTS[state.waveEvent] || WAVE_EVENTS.standard;
-        const msg = evDef.banner ? `VLNA ${state.wave} · ${evDef.label.toUpperCase()}` : `VLNA ${state.wave} · ${SECTORS[state.sectorIdx].name}`;
+        const msg = evDef.banner || `VLNA ${state.wave} · ${SECTORS[state.sectorIdx].name}`;
         addBanner(msg, evDef.color || '#78f0c8', 3.2);
       });
       if (removed) state.boss = null;
@@ -208,6 +248,8 @@ export function createSimulation({ seed = 1337, storage = null, worldW = 540, re
     setReducedMotion(v) { state.reducedMotion = Boolean(v); },
     selectShip(id) { if (!SHIPS[id]) return; state.selectedShip = id; state.ship = makeShip(id); persist(); },
     setDifficulty(id) { if (!DIFFICULTIES[id]) return; state.difficulty = id; state.ship = makeShip(state.selectedShip); persist(); },
+    setGameMode(mode) { state.gameMode = mode === 'dodge' ? 'dodge' : 'campaign'; },
+    setPlayerName(name) { state.playerName = String(name || '').trim().slice(0, 16); persist(); },
     setWeaponType(type) {
       if (!WEAPON_TYPES[type] || !state.ship) return;
       state.ship.weaponType = type;
@@ -222,9 +264,10 @@ export function createSimulation({ seed = 1337, storage = null, worldW = 540, re
     hasCheckpoint() { return Boolean(state.checkpoint && state.checkpoint.wave >= 2); },
     continueFromCheckpoint() {
       if (!this.hasCheckpoint()) { resetRun('playing'); return false; }
+      state.gameMode = 'campaign';
       resetRun('playing');
       if (!restoreCheckpoint(state, wd, makeShip)) return false;
-      state.waveEvent = pickWaveEvent(state.wave);
+      state.waveEvent = pickWaveEvent(state.wave, 'campaign');
       const evDef = WAVE_EVENTS[state.waveEvent] || WAVE_EVENTS.standard;
       const suffix = evDef.label ? ` · ${evDef.label}` : ` · ${SECTORS[state.sectorIdx].name}`;
       addBanner(`ZÁCHYTNÝ BOD · VLNA ${state.wave}${suffix}`, '#ffe57a', 3.0);

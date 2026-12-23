@@ -243,12 +243,13 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
 
   if (state.mode === 'playing' && !state.reducedMotion && (state.combo >= 4 || state.ship.overchargeTimer > 0 || (state.waveEvent && state.waveEvent !== 'standard'))) {
     const over = state.ship.overchargeTimer > 0;
-    const evCol = state.waveEvent === 'convoy' ? '255, 212, 82'
+    const evCol = state.waveEvent === 'dodge' ? '66, 245, 204'
+      : state.waveEvent === 'convoy' ? '255, 212, 82'
       : state.waveEvent === 'meteorstorm' ? '255, 126, 71'
       : state.waveEvent === 'ionstorm' ? '196, 142, 255'
       : '255, 92, 138';
     const col = over ? '255, 224, 90' : state.combo >= 6 ? '255, 92, 180' : state.combo >= 4 ? '72, 210, 255' : evCol;
-    const pulse = (over ? 0.24 : state.combo >= 4 ? 0.14 : 0.08) + Math.abs(Math.sin(state.time * (over ? 14 : 6))) * (over ? 0.2 : 0.09);
+    const pulse = (over ? 0.24 : state.combo >= 4 ? 0.14 : 0.09) + Math.abs(Math.sin(state.time * (over ? 14 : 6))) * (over ? 0.2 : 0.09);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const lg = ctx.createLinearGradient(0, 0, 26, 0);
@@ -257,6 +258,14 @@ export function renderWorld(ctx, sim, backdrop, sprites, viewW, viewH) {
     const rgEdge = ctx.createLinearGradient(worldW, 0, worldW - 26, 0);
     rgEdge.addColorStop(0, `rgba(${col}, ${pulse})`); rgEdge.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = rgEdge; ctx.fillRect(worldW - 26, 0, 26, worldH);
+    if (state.waveEvent === 'dodge') {
+      ctx.strokeStyle = 'rgba(66, 245, 204, 0.16)';
+      ctx.lineWidth = 1.6;
+      const off = (state.time * 280) % 64;
+      for (let y = off - 64; y < worldH; y += 64) {
+        ctx.beginPath(); ctx.moveTo(18, y); ctx.lineTo(18, y + 28); ctx.moveTo(worldW - 18, y); ctx.lineTo(worldW - 18, y + 28); ctx.stroke();
+      }
+    }
     ctx.restore();
   }
 

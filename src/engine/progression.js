@@ -24,7 +24,7 @@ function sanitizeCheckpoint(cp) {
 }
 
 export function loadSavedData(storage) {
-  const def = { best: 0, bestWave: 1, totalKills: 0, shipId: 'valkyra', difficulty: 'arcade', leaderboard: [], checkpoint: null };
+  const def = { best: 0, bestWave: 1, totalKills: 0, shipId: 'valkyra', difficulty: 'arcade', playerName: '', leaderboard: [], checkpoint: null };
   try {
     const raw = storage && storage.getItem(STORAGE_KEY);
     if (!raw) return def;
@@ -35,6 +35,7 @@ export function loadSavedData(storage) {
       totalKills: Number(p.totalKills) || 0,
       shipId: SHIPS[p.shipId] ? p.shipId : 'valkyra',
       difficulty: p.difficulty === 'cadet' || p.difficulty === 'veteran' ? p.difficulty : 'arcade',
+      playerName: typeof p.playerName === 'string' ? p.playerName.trim().slice(0, 16) : '',
       leaderboard: Array.isArray(p.leaderboard) ? p.leaderboard.slice(0, 5) : [],
       checkpoint: sanitizeCheckpoint(p.checkpoint),
     };
@@ -50,6 +51,7 @@ export function saveSavedData(storage, state) {
       totalKills: state.totalKills,
       shipId: state.selectedShip,
       difficulty: state.difficulty || 'arcade',
+      playerName: String(state.playerName || '').trim().slice(0, 16),
       leaderboard: (state.leaderboard || []).slice(0, 5),
       checkpoint: state.checkpoint || null,
     }));
@@ -144,7 +146,9 @@ export function applyUpgrade(state, fx, emit, id) {
 export function recordRun(state) {
   if (!Array.isArray(state.leaderboard)) state.leaderboard = [];
   if (state.score <= 0) return;
+  const label = String(state.playerName || '').trim().slice(0, 16);
   state.leaderboard.push({
+    name: label || 'Pilot',
     score: state.score,
     wave: state.wave,
     ship: (SHIPS[state.selectedShip] || SHIPS.valkyra).name,

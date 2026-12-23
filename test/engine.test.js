@@ -326,9 +326,10 @@ test('special waves rotate cleanly and checkpoints persist after boss defeat', a
   const { pickWaveEvent } = await import('../src/engine/waves.js');
   assert.equal(pickWaveEvent(1), 'standard');
   assert.equal(pickWaveEvent(2), 'convoy');
-  assert.equal(pickWaveEvent(3), 'meteorstorm');
+  assert.equal(pickWaveEvent(3), 'dodge');
   assert.equal(pickWaveEvent(4), 'ionstorm');
   assert.equal(pickWaveEvent(5), 'elitesquad');
+  assert.equal(pickWaveEvent(6), 'meteorstorm');
 
   const storeMap = new Map();
   const mockStorage = {
@@ -380,4 +381,54 @@ test('boss phase barriers, charge telegraphs, and sweeping beams render cleanly'
   }
 });
 
+test('non-shooting dodge mode locks weapons, awards survival score, and advances wave on timer completion', async () => {
+  const { DODGE_DURATION } = await import('../src/engine/waves.js');
+  const sim = createSimulation({ seed: 91 });
+  sim.setGameMode('dodge');
+  sim.setPlayerName('  Raketak_01  ');
+  assert.equal(sim.state.playerName, 'Raketak_01');
+  sim.startGame();
+  assert.equal(sim.state.waveEvent, 'dodge');
+
+  const m0 = sim.state.ship.missiles;
+  const e0 = sim.state.ship.emp;
+  sim.state.ship.invuln = 25;
+  const ticks = Math.ceil((DODGE_DURATION + 0.3) / DT);
+  for (let i = 0; i < ticks; i++) {
+    const prevM = sim.state.ship.missiles;
+    const prevE = sim.state.ship.emp;
+    sim.step(DT, { dx: 0, dy: 0, fire: true, missile: true, emp: true });
+    if (sim.state.wave === 1 && sim.state.mode === 'playing') {
+      assert.equal(sim.state.bullets.length, 0);
+      assert.equal(sim.state.missiles.length, 0);
+      assert.ok(sim.state.ship.missiles >= prevM);
+      assert.ok(sim.state.ship.emp >= prevE);
+    }
+    if (sim.state.mode === 'levelup' && sim.state.pendingUpgrades) {
+      sim.chooseUpgrade(sim.state.pendingUpgrades[0].id);
+    }
+  }
+  assert.equal(sim.state.wave, 2);
+  assert.ok(sim.state.score > 500);
+  assert.ok(sim.state.dodgeTime >= DODGE_DURATION - 0.1);
+});
+
+test('firebase leaderboard client sanitizes nicknames safely and handles offline mode without throwing', async () => {
+  const { sanitizePlayerName, createFirebaseLeaderboard } = await import('../src/engine/firebase-lb.js');
+  assert.equal(sanitizePlayerName('  Jan   Novák '), 'Jan Novák');
+  assert.equal(sanitizePlayerName('<script>alert(1)</script>'), '');
+  assert.equal(sanitizePlayerName(''), '');
+
+  const lb = createFirebaseLeaderboard();
+  assert.equal(await lb.ensureInit(), false);
+  assert.deepEqual(await lb.fetchTopScores(), []);
+  const res = await lb.signInAndSubmit({ name: 'Pilot', score: 1200, wave: 2, ship: 'Valkýra' });
+  assert.equal(res.ok, false);
+
+  const cfg = JSON.parse(readFileSync('firebase-applet-config.json', 'utf8'));
+  assert.equal(cfg.projectId, 'raketak-d70cd');
+  assert.ok(cfg.firestoreDatabaseId.length > 0);
+  assert.ok(readFileSync('firestore.rules', 'utf8').includes('match /leaderboard/{entryId}'));
+  assert.ok(readFileSync('MUSE_AGENT_NOTES.md', 'utf8').includes('raketak-d70cd'));
+});
 

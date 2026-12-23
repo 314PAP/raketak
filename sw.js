@@ -1,4 +1,4 @@
-const STATIC_VERSION = '2026-12-23-v11';
+const STATIC_VERSION = '2026-12-23-v12';
 const BUILD_TOKEN = '__BUILD_VERSION__';
 const APP_VERSION = BUILD_TOKEN.startsWith('__') ? STATIC_VERSION : BUILD_TOKEN;
 const CACHE_NAME = `raketak-cache-${APP_VERSION}`;
@@ -8,6 +8,7 @@ const PRECACHE_REL = [
   './index.html',
   './styles.css',
   './manifest.webmanifest',
+  './firebase-applet-config.json',
   './icons/icon.svg',
   './icons/pwa-192.png',
   './icons/pwa-512.png',
@@ -25,6 +26,8 @@ const PRECACHE_REL = [
   './src/engine/draw-entities.js',
   './src/engine/draw-projectiles.js',
   './src/engine/entities.js',
+  './src/engine/firebase-lb.js',
+  './src/engine/hud-lb.js',
   './src/engine/hud.js',
   './src/engine/input.js',
   './src/engine/particles.js',
@@ -96,7 +99,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Network-first for code, styles, and manifest so HTML/JS/CSS never fall out of sync on static hosts.
-  const isAssetCode = /\.(js|css|html|webmanifest)$/i.test(url.pathname);
+  const isAssetCode = /\.(js|css|html|webmanifest|json)$/i.test(url.pathname);
   if (isAssetCode) {
     event.respondWith(
       fetch(req)

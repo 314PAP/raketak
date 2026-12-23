@@ -2,6 +2,7 @@ import {
   COMBO_DURATION, SHIPS, SHIP_ORDER, DIFFICULTIES, SECTORS, WEAPON_ORDER, WEAPON_TYPES, WAVE_EVENTS,
 } from './constants.js';
 import { BADGE_DEFS } from './achievements.js';
+import { createLeaderboardUi } from './hud-lb.js';
 
 const DASH_RING_LEN = 169.65;
 const DASH_BOLT_SVG = '<svg class="dash-bolt" viewBox="0 0 20 20" aria-hidden="true"><path d="M11.5 1.8 4.2 11h5.1l-1 7.2L15.8 9h-5.2z" fill="currentColor"/></svg>';
@@ -18,7 +19,7 @@ const SHIP_ICONS = {
   spektra: '<svg class="ship-ico" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 25 15 36 10 37 27 27 30 23 36 17 36 13 30 3 27 4 10 15 15Z" fill="currentColor" stroke="#fff" stroke-width="1.4"/></svg>',
 };
 
-export function createHudController({ doc, sim, audio, career, input }) {
+export function createHudController({ doc, sim, audio, career, input, firebaseLb = null }) {
   const el = (id) => doc.getElementById(id);
   const hud = el('hud');
   const hudScore = el('hud-score');
@@ -65,6 +66,9 @@ export function createHudController({ doc, sim, audio, career, input }) {
   const btnContinueTitle = el('btn-continue-title');
   const btnContinueOver = el('btn-continue-over');
   const btnPlayAgain = el('btn-play-again');
+  const btnModeCamp = el('btn-mode-campaign');
+  const btnModeDodge = el('btn-mode-dodge');
+  const lbUi = createLeaderboardUi({ doc, sim, firebaseLb });
 
   let lastMode = '';
   let lastPipsSig = '';
@@ -224,6 +228,8 @@ export function createHudController({ doc, sim, audio, career, input }) {
         btnPlayAgain.classList.toggle('secondary-btn', hasCp);
         btnPlayAgain.textContent = hasCp ? 'Od vlny 1' : 'Hrát znovu';
       }
+      btnModeCamp?.classList.toggle('active', st.gameMode !== 'dodge');
+      btnModeDodge?.classList.toggle('active', st.gameMode === 'dodge');
       if (st.mode === 'gameover') {
         if (modeChanged) career.recordGameEnd(st);
         el('ov-score').textContent = st.score.toLocaleString('cs-CZ');
@@ -232,13 +238,7 @@ export function createHudController({ doc, sim, audio, career, input }) {
         el('ov-kills').textContent = `${st.kills}`;
         el('ov-bosses').textContent = `${st.bossesKilled}`;
         el('ov-combo').textContent = `×${st.maxCombo}`;
-        if (lbList) {
-          const rows = st.leaderboard || [];
-          lbList.classList.toggle('hidden', rows.length === 0);
-          lbList.innerHTML = rows.map((row, idx) =>
-            `<div class="lb-row"><span>${idx + 1}. ${row.ship} · V${row.wave}</span><strong>${Number(row.score).toLocaleString('cs-CZ')}</strong></div>`
-          ).join('');
-        }
+        lbUi.syncOnGameOver(st);
       }
       syncWeaponDock();
     }
@@ -254,12 +254,14 @@ export function createHudController({ doc, sim, audio, career, input }) {
       if (comboFill) comboFill.style.width = st.combo > 1 ? `${Math.max(0, Math.round((st.comboTimer / COMBO_DURATION) * 100))}%` : '0%';
       if (hudWave) {
         const ev = st.waveEvent || 'standard';
-        const wSig = `${st.wave}:${st.sectorIdx}:${ev}`;
+        const dSec = ev === 'dodge' ? (st.dodgeRemaining || 0) : 0;
+        const wSig = `${st.wave}:${st.sectorIdx}:${ev}:${dSec}`;
         if (wSig !== lastWaveSig) {
           lastWaveSig = wSig;
           const evDef = WAVE_EVENTS[ev] || WAVE_EVENTS.standard;
           const sub = evDef.label || SECTORS[st.sectorIdx].name;
-          hudWave.innerHTML = `V${st.wave}<span class="wave-sector" style="${evDef.label ? `color:${evDef.color}` : ''}"> · ${sub}</span>`;
+          const timerTxt = ev === 'dodge' ? ` · ${dSec}s` : '';
+          hudWave.innerHTML = `V${st.wave}${timerTxt}<span class="wave-sector" style="${evDef.label ? `color:${evDef.color}` : ''}"> · ${sub}</span>`;
         }
       }
       if (waveFill) waveFill.style.width = `${Math.round((st.boss ? 1 : (st.waveProgress || 0)) * 100)}%`;
@@ -303,10 +305,11 @@ export function createHudController({ doc, sim, audio, career, input }) {
       btnMissile?.classList.toggle('empty', sh.missiles <= 0);
       btnEmp?.classList.toggle('empty', sh.emp <= 0);
 
-      // Ghost out left dock smoothly when player ship flies behind left-side buttons
+      // Ghost out left dock when ship flies near it; lock offensive controls in dodge waves
       if (leftDock) {
         const nearLeftDock = st.mode === 'playing' && sh.x < 78 && sh.y > st.worldH * 0.22 && sh.y < st.worldH * 0.88;
         leftDock.classList.toggle('ghosted', nearLeftDock);
+        leftDock.classList.toggle('dodge-mode', st.mode === 'playing' && st.waveEvent === 'dodge');
       }
       syncWeaponDock();
 
@@ -348,6 +351,13 @@ export function createHudController({ doc, sim, audio, career, input }) {
     e.stopPropagation(); audio.unlock();
     if (sim.state.mode === 'playing') { input.triggerDash(); career.vibrate(12); }
   });
+  const setModeUi = (m) => {
+    sim.setGameMode(m);
+    btnModeCamp?.classList.toggle('active', m === 'campaign');
+    btnModeDodge?.classList.toggle('active', m === 'dodge');
+  };
+  btnModeCamp?.addEventListener('click', () => { audio.unlock(); audio.gem(2); setModeUi('campaign'); });
+  btnModeDodge?.addEventListener('click', () => { audio.unlock(); audio.gem(4); setModeUi('dodge'); });
 
   renderShipButtons();
   renderDiffButtons();

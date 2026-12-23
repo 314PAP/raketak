@@ -346,6 +346,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   transition: opacity 150ms ease;
 }
 .left-dock.ghosted { opacity: 0.22; }
+.left-dock.dodge-mode .weapon-dock,
+.left-dock.dodge-mode #btn-missile,
+.left-dock.dodge-mode #btn-emp { opacity: 0.22; pointer-events: none; filter: grayscale(0.75); }
 
 .weapon-dock {
   display: flex;
@@ -630,6 +633,24 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   }
 }
 
+.mode-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0 0 9px; }
+.mode-btn {
+  min-height: 34px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  background: rgba(10, 20, 44, 0.72);
+  border: 1px solid rgba(118, 186, 255, 0.22);
+}
+.mode-btn.active {
+  color: #dffef7;
+  border-color: #42f5cc;
+  background: linear-gradient(180deg, rgba(16, 62, 56, 0.85), rgba(8, 34, 34, 0.92));
+  box-shadow: 0 0 12px -4px rgba(66, 245, 204, 0.55), inset 0 0 0 1px rgba(66, 245, 204, 0.35);
+}
+
 .upgrade-list { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 2px; }
 .upg-card {
   width: 100%;
@@ -777,9 +798,27 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .stat-gold strong { color: var(--amber); }
 .stat span { font-size: 10px; color: var(--muted); }
 
+.lb-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0 0 6px; }
+.lb-tab {
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  background: rgba(9, 18, 40, 0.72);
+  border: 1px solid rgba(116, 186, 255, 0.2);
+}
+.lb-tab.active {
+  color: #e6f5ff;
+  border-color: rgba(72, 198, 255, 0.72);
+  background: linear-gradient(180deg, rgba(22, 48, 92, 0.9), rgba(11, 26, 54, 0.92));
+}
 .lb-box {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   padding: 5px 8px;
+  max-height: 118px;
+  overflow-y: auto;
   border-radius: 10px;
   background: rgba(7, 14, 32, 0.64);
   border: 1px solid rgba(116, 186, 255, 0.16);
@@ -790,9 +829,28 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.lb-row { display: flex; justify-content: space-between; padding: 2.5px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.lb-empty { padding: 6px 4px; font-size: 11px; color: var(--muted); }
+.lb-row { display: flex; justify-content: space-between; gap: 8px; padding: 2.5px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); text-align: left; }
 .lb-row:last-child { border-bottom: none; }
-.lb-row strong { color: var(--amber); }
+.lb-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-row strong { color: var(--amber); flex-shrink: 0; }
+.fb-row { display: flex; gap: 6px; margin: 0 0 6px; }
+.name-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(116, 186, 255, 0.3);
+  background: rgba(6, 14, 32, 0.85);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+}
+.name-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fb-btn { flex-shrink: 0; min-height: 36px; padding: 6px 11px; font-size: 12px; }
+.fb-status { margin: 0 0 7px; font-size: 11px; color: #7ef7c9; }
+.fb-status.err { color: #ff8e9e; }
 
 /* HANGAR BADGES & SETTINGS */
 .badge-grid {

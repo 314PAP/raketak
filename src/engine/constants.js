@@ -241,6 +241,7 @@ export const WAVE_EVENTS = {
   meteorstorm: { id: 'meteorstorm', label: 'Bouře meteorů', color: '#ff7e47', banner: 'SPECIÁLNÍ VLNA · BOUŘE METEORŮ' },
   ionstorm: { id: 'ionstorm', label: 'Iontová bouře', color: '#c48eff', banner: 'SPECIÁLNÍ VLNA · IONTOVÁ BOUŘE' },
   elitesquad: { id: 'elitesquad', label: 'Elitní letka', color: '#ff5c8a', banner: 'SPECIÁLNÍ VLNA · ELITNÍ LETKA' },
+  dodge: { id: 'dodge', label: 'Úhybový koridor', color: '#42f5cc', banner: 'NESTŘÍLECÍ LEVEL · JEN ÚHYB!' },
 };
 
 export const BOSS_ARCHETYPES = [

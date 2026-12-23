@@ -1,0 +1,53 @@
+{
+  "entities": {
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public arcade high-score entry holding only the player's display name, top score, best wave, ship name, owner UID, and server timestamp. No in-run progress or PII is stored.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Player display nickname shown in the leaderboard.",
+          "minLength": 1,
+          "maxLength": 16,
+          "pattern": "^[a-zA-Z0-9áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ _-]+$"
+        },
+        "score": {
+          "type": "integer",
+          "description": "Best arcade score achieved by the player."
+        },
+        "wave": {
+          "type": "integer",
+          "description": "Wave reached during that best run."
+        },
+        "ship": {
+          "type": "string",
+          "description": "Ship display name used for the run.",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this single leaderboard entry.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest personal best submission."
+        }
+      },
+      "required": ["name", "score", "wave", "ship", "ownerId", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/leaderboard/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/LeaderboardEntry"
+      },
+      "description": "Single flat collection storing at most one compact Top-10 leaderboard document per player (no session saves, no PII)."
+    }
+  }
+}

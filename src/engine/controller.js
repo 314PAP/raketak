@@ -8,6 +8,7 @@ import { attachArcadeInput } from './input.js';
 import { initPwa } from './pwa.js';
 import { createCareerStore } from './achievements.js';
 import { createHudController } from './hud.js';
+import { createFirebaseLeaderboard } from './firebase-lb.js';
 
 export function makeQaHook(simOrGame) {
   return () => {
@@ -64,7 +65,9 @@ export function startArcade(doc = document, win = window) {
   const input = attachArcadeInput(
     win, canvas, toWorld, () => sim.state.mode, () => audio.unlock(), () => career.isTouchOffsetOn(),
   );
-  const hud = createHudController({ doc, sim, audio, career, input });
+  const firebaseLb = createFirebaseLeaderboard();
+  firebaseLb.ensureInit();
+  const hud = createHudController({ doc, sim, audio, career, input, firebaseLb });
 
   function syncMuteUi(muted) {
     if (!btnMute) return;
