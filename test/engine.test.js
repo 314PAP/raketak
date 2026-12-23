@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createSimulation } from '../src/engine/simulation.js';
 import { createArcadeInput } from '../src/engine/input.js';
@@ -425,9 +425,16 @@ test('firebase leaderboard client sanitizes nicknames safely and handles offline
   const res = await lb.signInAndSubmit({ name: 'Pilot', score: 1200, wave: 2, ship: 'Valkýra' });
   assert.equal(res.ok, false);
 
-  const cfg = JSON.parse(readFileSync('firebase-applet-config.json', 'utf8'));
-  assert.equal(cfg.projectId, 'raketak-d70cd');
-  assert.ok(cfg.firestoreDatabaseId.length > 0);
+  const gitignore = readFileSync('.gitignore', 'utf8');
+  assert.ok(gitignore.includes('firebase-applet-config.json'));
+  const exampleCfg = JSON.parse(readFileSync('firebase-applet-config.example.json', 'utf8'));
+  assert.equal(exampleCfg.projectId, 'raketak-d70cd');
+  assert.ok(!String(exampleCfg.apiKey).startsWith('AIza'));
+  if (existsSync('firebase-applet-config.json')) {
+    const cfg = JSON.parse(readFileSync('firebase-applet-config.json', 'utf8'));
+    assert.equal(cfg.projectId, 'raketak-d70cd');
+    assert.ok(cfg.firestoreDatabaseId.length > 0);
+  }
   assert.ok(readFileSync('firestore.rules', 'utf8').includes('match /leaderboard/{entryId}'));
   assert.ok(readFileSync('MUSE_AGENT_NOTES.md', 'utf8').includes('raketak-d70cd'));
 });

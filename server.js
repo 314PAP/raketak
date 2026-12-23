@@ -51,6 +51,17 @@ app.get('/api/version', (_req, res) => {
   res.json({ version: BUILD_VERSION });
 });
 
+app.get('/firebase-applet-config.json', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  const localCfg = path.join(__dirname, 'firebase-applet-config.json');
+  if (fs.existsSync(localCfg)) return res.sendFile(localCfg);
+  if (process.env.FIREBASE_CONFIG_JSON) {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.send(process.env.FIREBASE_CONFIG_JSON);
+  }
+  return res.status(404).json({ error: 'Firebase config not configured' });
+});
+
 app.use(express.static(__dirname, {
   setHeaders(res, filePath) {
     if (filePath.endsWith('.html')) {
