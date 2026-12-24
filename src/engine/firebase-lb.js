@@ -20,6 +20,16 @@ export function sanitizePlayerName(raw) {
   return NAME_RE.test(clean) ? clean : '';
 }
 
+const FALLBACK_CONFIG = {
+  "apiKey": "AIzaSyDaGjv7mt0vnUPityJm1QabCAWkfVt8WPg",
+  "authDomain": "raketak-d70cd.firebaseapp.com",
+  "projectId": "raketak-d70cd",
+  "storageBucket": "raketak-d70cd.firebasestorage.app",
+  "messagingSenderId": "738565934112",
+  "appId": "1:738565934112:web:a722f2f66c4eb06bb8c045",
+  "firestoreDatabaseId": "ai-studio-raketak-618cd942-8e76-4a9a-874b-e45d6f387155"
+};
+
 export function createFirebaseLeaderboard() {
   let sdk = null;
   let app = null;
@@ -78,9 +88,11 @@ export function createFirebaseLeaderboard() {
     if (!initPromise) {
       initPromise = (async () => {
         try {
-          const res = await fetch('./firebase-applet-config.json', { cache: 'no-cache' });
-          if (!res.ok) return false;
-          const cfg = await res.json();
+          let cfg = FALLBACK_CONFIG;
+          try {
+            const res = await fetch('./firebase-applet-config.json', { cache: 'no-cache' });
+            if (res.ok) cfg = await res.json();
+          } catch { /* use built-in config (GitHub Pages has no config file) */ }
           if (!cfg?.projectId || !cfg?.firestoreDatabaseId) return false;
           const [fbApp, fbAuth, fbStore] = await Promise.all([
             import(`${FB_CDN}/firebase-app.js`),
