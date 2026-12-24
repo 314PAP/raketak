@@ -50,18 +50,18 @@ service cloud.firestore {
     match /leaderboard/{entryId} {
       allow get: if isValidId(entryId);
       allow list: if request.query.limit != null && request.query.limit <= 20;
-      allow create: if isVerifiedUser()
+      allow create: if isSignedIn()
         && isValidId(entryId)
         && entryId == request.auth.uid
         && isValidLeaderboardEntry(incoming());
-      allow update: if isVerifiedUser()
+      allow update: if isSignedIn()
         && isValidId(entryId)
         && entryId == request.auth.uid
         && isValidLeaderboardEntry(incoming())
         && incoming().ownerId == existing().ownerId
         && incoming().score > existing().score
         && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'score', 'wave', 'ship', 'updatedAt']);
-      allow delete: if isVerifiedUser()
+      allow delete: if isSignedIn()
         && isValidId(entryId)
         && entryId == request.auth.uid;
     }

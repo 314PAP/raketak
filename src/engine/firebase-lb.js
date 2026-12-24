@@ -152,14 +152,14 @@ export function createFirebaseLeaderboard() {
     let user = auth.currentUser;
     if (!user) {
       try {
-        const cred = await sdk.signInWithPopup(auth, googleProvider);
+        const cred = await sdk.signInAnonymously(auth);
         user = cred.user;
       } catch (err) {
-        return { ok: false, reason: err?.code === 'auth/popup-closed-by-user' ? 'Přihlášení zrušeno.' : 'Přihlášení se nezdařilo.' };
+        return { ok: false, reason: 'Nepodařilo se připojit k žebříčku.' };
       }
     }
-    if (!user?.uid || !user.emailVerified) {
-      return { ok: false, reason: 'Účet vyžaduje ověřený e-mail Google.' };
+    if (!user?.uid) {
+      return { ok: false, reason: 'Nepodařilo se připojit k žebříčku.' };
     }
 
     const docPath = `leaderboard/${user.uid}`;
